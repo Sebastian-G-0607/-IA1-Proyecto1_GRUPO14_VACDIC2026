@@ -1,0 +1,5 @@
+:- encoding(utf8).
+% main.pl - Punto de entrada unico de Logic Detective
+
+:- consult('schema.pl').
+:- consult('casos/caso1_fiebre.pl').
