@@ -7,3 +7,4 @@
 :- consult('casos/caso3_respiratorio.pl').
 :- consult('farmacia/catalogo.pl').
 :- consult('farmacia/recomendador.pl').
+:- consult('motor/inferencia.pl').
