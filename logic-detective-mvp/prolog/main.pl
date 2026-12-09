@@ -8,3 +8,6 @@
 :- consult('farmacia/catalogo.pl').
 :- consult('farmacia/recomendador.pl').
 :- consult('motor/inferencia.pl').
+:- consult('motor/contradicciones.pl').
+:- consult('motor/explicador.pl').
+:- consult('api.pl').
