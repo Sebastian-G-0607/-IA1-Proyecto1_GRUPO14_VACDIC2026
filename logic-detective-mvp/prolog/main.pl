@@ -4,3 +4,4 @@
 :- consult('schema.pl').
 :- consult('casos/caso1_fiebre.pl').
 :- consult('casos/caso2_digestivo.pl').
+:- consult('casos/caso3_respiratorio.pl').
