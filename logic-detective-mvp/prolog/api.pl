@@ -121,3 +121,76 @@ api_agregar_medicamento(MedId, Nombre, PA, Clase, Indicaciones, Contraindicacion
 
 api_eliminar_medicamento(MedId) :-
     retractall(medicamento(MedId, _, _, _, _, _, _, _)).
+
+api_registrar_descubrimiento(ConsultaId, Tipo, ItemId) :-
+    (   descubierto(ConsultaId, Tipo, ItemId)
+    ->  true
+    ;   assertz(descubierto(ConsultaId, Tipo, ItemId))
+    ).
+
+api_limpiar_sesion(ConsultaId) :-
+    retractall(descubierto(ConsultaId, _, _)).
+
+api_linea_temporal_sesion(ConsultaId, CasoId, Horas, EvidenciaId, Tipo, Valor, Descripcion) :-
+    linea_temporal_sesion(ConsultaId, CasoId, Linea),
+    member(Horas-EvidenciaId-Tipo-Valor-Descripcion, Linea).
+
+api_compatibles_sintomas_sesion(ConsultaId, CasoId, Enfermedad) :-
+    enfermedad_compatible_sintomas_sesion(ConsultaId, CasoId, Enfermedad).
+
+api_compatibles_antecedentes_sesion(ConsultaId, CasoId, Enfermedad) :-
+    enfermedad_compatible_antecedentes_sesion(ConsultaId, CasoId, Enfermedad).
+
+api_compatibles_evolucion_sesion(ConsultaId, CasoId, Enfermedad) :-
+    enfermedad_compatible_evolucion_sesion(ConsultaId, CasoId, Enfermedad).
+
+api_criterios_minimos_sesion(ConsultaId, CasoId, Enfermedad) :-
+    cumple_criterios_minimos_sesion(ConsultaId, CasoId, Enfermedad).
+
+api_descartados_sesion(ConsultaId, CasoId, Enfermedad, Motivo) :-
+    diagnostico_descartado_sesion(ConsultaId, CasoId, Enfermedad, Motivo).
+
+api_no_descartables_sesion(ConsultaId, CasoId, Enfermedad) :-
+    diagnostico_no_descartable_sesion(ConsultaId, CasoId, Enfermedad).
+
+api_alarmas_sesion(ConsultaId, CasoId, EvidenciaId, Motivo) :-
+    sintoma_alarma_presente_sesion(ConsultaId, CasoId, EvidenciaId, Motivo).
+
+api_evidencias_enfermedad_sesion(ConsultaId, CasoId, Enfermedad, EvidenciaId) :-
+    evidencias_de_enfermedad_sesion(ConsultaId, CasoId, Enfermedad, Lista),
+    member(EvidenciaId, Lista).
+
+api_probabilidad_sesion(ConsultaId, CasoId, Enfermedad, Score, Nivel) :-
+    probabilidad_diagnostico_sesion(ConsultaId, CasoId, Enfermedad, Score, Nivel).
+
+api_diagnostico_final_sesion(ConsultaId, CasoId, Enfermedad, Score, Nivel) :-
+    diagnostico_mas_probable_sesion(ConsultaId, CasoId, Enfermedad, Score, Nivel).
+
+api_contradiccion_declaracion_sesion(ConsultaId, CasoId, DeclId1, DeclId2, Explicacion) :-
+    contradiccion_entre_declaraciones_sesion(ConsultaId, CasoId, DeclId1, DeclId2, Explicacion).
+
+api_contradiccion_evidencia_sesion(ConsultaId, CasoId, DeclId, EvidenciaId, Explicacion) :-
+    contradiccion_con_evidencia_sesion(ConsultaId, CasoId, DeclId, EvidenciaId, Explicacion).
+
+api_regla_activada_sesion(ConsultaId, CasoId, ReglaId, Categoria, Detalle) :-
+    regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, Categoria, Detalle).
+
+api_meds_descartados_relevantes(CasoId, Diagnostico, MedId, Nombre, TipoMotivo, Motivo) :-
+    medicamento_relevante_diagnostico(CasoId, Diagnostico, MedId),
+    medicamento(MedId, Nombre, _, _, _, _, _, _),
+    medicamento_descartado(CasoId, Diagnostico, MedId, TipoMotivo, Motivo).
+
+api_meds_seguros_sesion(ConsultaId, CasoId, Diagnostico, MedId, Nombre, DosisRef) :-
+    medicamento_seguro_sesion(ConsultaId, CasoId, Diagnostico, MedId, DosisRef),
+    medicamento(MedId, Nombre, _, _, _, _, _, _).
+
+api_meds_descartados_sesion(ConsultaId, CasoId, Diagnostico, MedId, Nombre, TipoMotivo, Motivo) :-
+    medicamento_relevante_diagnostico_sesion(ConsultaId, CasoId, Diagnostico, MedId),
+    medicamento(MedId, Nombre, _, _, _, _, _, _),
+    medicamento_descartado_sesion(ConsultaId, CasoId, Diagnostico, MedId, TipoMotivo, Motivo).
+
+api_alternativa_segura_sesion(ConsultaId, CasoId, Diagnostico, MedDescartado, AltMedId, AltDosis) :-
+    alternativa_segura_sesion(ConsultaId, CasoId, Diagnostico, MedDescartado, AltMedId, AltDosis).
+
+api_requiere_referencia_sesion(ConsultaId, CasoId, Diagnostico, Flag, Motivo) :-
+    requiere_referencia_medica_sesion(ConsultaId, CasoId, Diagnostico, Flag, Motivo).

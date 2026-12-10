@@ -59,3 +59,33 @@ informe_final_caso(CasoId, Informe) :-
         contradicciones(Contradicciones),
         reglas_activadas(ReglasDiag)
     ).
+
+regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, evidencia_compatible, Detalle) :-
+    diagnostico_mas_probable_sesion(ConsultaId, CasoId, Enf, Score, Nivel),
+    criterio_sintoma(CasoId, Enf, EvId, Peso),
+    evidencia_activa_sesion(ConsultaId, CasoId, EvId),
+    format(atom(ReglaId), 'criterio_sintoma(~w,~w)', [Enf, EvId]),
+    format(atom(Detalle), 'Evidencia ~w activa aporta +~w pts a ~w (total ~w pts, nivel ~w).', [EvId, Peso, Enf, Score, Nivel]).
+
+regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, antecedente_compatible, Detalle) :-
+    diagnostico_mas_probable_sesion(ConsultaId, CasoId, Enf, _, _),
+    criterio_antecedente(CasoId, Enf, AntId, Peso),
+    descubierto(ConsultaId, antecedente, AntId),
+    antecedente(CasoId, AntId, _, _),
+    format(atom(ReglaId), 'criterio_antecedente(~w,~w)', [Enf, AntId]),
+    format(atom(Detalle), 'Antecedente ~w aporta +~w pts a ~w.', [AntId, Peso, Enf]).
+
+regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, criterio_minimo, Detalle) :-
+    diagnostico_mas_probable_sesion(ConsultaId, CasoId, Enf, _, _),
+    cumple_criterios_minimos_sesion(ConsultaId, CasoId, Enf),
+    format(atom(ReglaId), 'criterio_minimo(~w)', [Enf]),
+    format(atom(Detalle), 'Se cumplen todos los criterios minimos cardinales para ~w.', [Enf]).
+
+regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, exclusion_diagnostica, Detalle) :-
+    diagnostico_descartado_sesion(ConsultaId, CasoId, EnfDesc, Motivo),
+    format(atom(ReglaId), 'criterio_exclusion(~w)', [EnfDesc]),
+    format(atom(Detalle), 'Se descarta ~w: ~w', [EnfDesc, Motivo]).
+
+regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, alarma_medica, Motivo) :-
+    sintoma_alarma_presente_sesion(ConsultaId, CasoId, EvId, Motivo),
+    format(atom(ReglaId), 'sintoma_alarma(~w)', [EvId]).
