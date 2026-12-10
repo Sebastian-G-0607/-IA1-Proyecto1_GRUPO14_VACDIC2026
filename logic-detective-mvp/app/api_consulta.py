@@ -25,6 +25,35 @@ def _obtener_sesion_o_404(consulta_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+def _registrar_descubrimientos_sesion(
+    consulta_id: str, tipo: str, item_ids: list[str]
+) -> None:
+    if not item_ids:
+        return
+    motor_prolog.registrar_descubrimientos(consulta_id, tipo, item_ids)
+    gestor_bitacora.marcar_descubiertos(consulta_id, tipo, item_ids)
+
+
+def _resumen_progreso_investigacion(
+    consulta_id: str, caso_id: str
+) -> dict[str, Any]:
+    sesion = gestor_bitacora.obtener_sesion(consulta_id)
+    todas_evidencias = motor_prolog.listar_evidencias(caso_id)
+    todas_pruebas = [e for e in todas_evidencias if e["tipo"] == "prueba"]
+    todos_antecedentes = motor_prolog.listar_antecedentes(caso_id)
+    todas_declaraciones = motor_prolog.listar_declaraciones(caso_id)
+    return {
+        "evidencias_descubiertas": len(sesion["evidencias_descubiertas"]),
+        "evidencias_totales": len(todas_evidencias),
+        "pruebas_solicitadas": len(sesion["pruebas_solicitadas"]),
+        "pruebas_totales": len(todas_pruebas),
+        "antecedentes_descubiertos": len(sesion["antecedentes_descubiertos"]),
+        "antecedentes_totales": len(todos_antecedentes),
+        "declaraciones_descubiertas": len(sesion["declaraciones_descubiertas"]),
+        "declaraciones_totales": len(todas_declaraciones),
+    }
+
+
 @router.get("/casos")
 def listar_casos_disponibles() -> dict[str, Any]:
     casos = motor_prolog.listar_casos()
@@ -96,6 +125,8 @@ def interrogar(
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
     declaraciones = motor_prolog.listar_declaraciones(caso_id, emisor=emisor)
+    ids_decl = [d["declaracion_id"] for d in declaraciones]
+    _registrar_descubrimientos_sesion(consulta_id, "declaracion", ids_decl)
 
     accion = f"interrogar_{emisor}" if emisor else "interrogar_paciente_y_familiares"
     gestor_bitacora.registrar_accion(
@@ -118,6 +149,8 @@ def revisar_antecedentes(consulta_id: str) -> dict[str, Any]:
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
     antecedentes = motor_prolog.listar_antecedentes(caso_id)
+    ids_ant = [a["antecedente_id"] for a in antecedentes]
+    _registrar_descubrimientos_sesion(consulta_id, "antecedente", ids_ant)
 
     gestor_bitacora.registrar_accion(
         consulta_id,
@@ -138,6 +171,8 @@ def examinar_sintomas(consulta_id: str) -> dict[str, Any]:
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
     sintomas = motor_prolog.listar_evidencias(caso_id, tipo="sintoma")
+    ids_sint = [s["evidencia_id"] for s in sintomas]
+    _registrar_descubrimientos_sesion(consulta_id, "evidencia", ids_sint)
 
     gestor_bitacora.registrar_accion(
         consulta_id,
@@ -158,6 +193,8 @@ def revisar_signos(consulta_id: str) -> dict[str, Any]:
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
     signos = motor_prolog.listar_evidencias(caso_id, tipo="signo")
+    ids_sig = [s["evidencia_id"] for s in signos]
+    _registrar_descubrimientos_sesion(consulta_id, "evidencia", ids_sig)
 
     gestor_bitacora.registrar_accion(
         consulta_id,
@@ -188,6 +225,7 @@ def listar_pruebas_caso(
     if incluir_resultados:
         ids = [p["evidencia_id"] for p in todas_pruebas]
         solicitadas = gestor_bitacora.marcar_pruebas_solicitadas(consulta_id, ids)
+        _registrar_descubrimientos_sesion(consulta_id, "evidencia", ids)
         gestor_bitacora.registrar_accion(
             consulta_id,
             accion="consultar_todas_pruebas",
@@ -248,6 +286,7 @@ def solicitar_pruebas(
 
     ids_revelados = [p["evidencia_id"] for p in reveladas]
     gestor_bitacora.marcar_pruebas_solicitadas(consulta_id, ids_revelados)
+    _registrar_descubrimientos_sesion(consulta_id, "evidencia", ids_revelados)
     gestor_bitacora.registrar_accion(
         consulta_id,
         accion="solicitar_pruebas",
@@ -266,12 +305,12 @@ def solicitar_pruebas(
 def ver_linea_temporal(consulta_id: str) -> dict[str, Any]:
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
-    linea = motor_prolog.obtener_linea_temporal(caso_id)
+    linea = motor_prolog.obtener_linea_temporal_sesion(consulta_id, caso_id)
 
     gestor_bitacora.registrar_accion(
         consulta_id,
         accion="ver_linea_temporal",
-        detalle="Consulta de la línea temporal de síntomas, signos y pruebas.",
+        detalle="Consulta de la línea temporal de evidencias descubiertas en la sesión.",
         resumen={"eventos": len(linea)},
     )
     return {
@@ -286,13 +325,16 @@ def ver_linea_temporal(consulta_id: str) -> dict[str, Any]:
 def analizar_criterios_y_probabilidades(consulta_id: str) -> dict[str, Any]:
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
-    analisis = motor_prolog.evaluacion_completa_criterios(caso_id)
+    analisis = motor_prolog.evaluacion_completa_criterios_sesion(consulta_id, caso_id)
+    diagnostico_sesion = motor_prolog.diagnostico_final_sesion(consulta_id, caso_id)
+    progreso = _resumen_progreso_investigacion(consulta_id, caso_id)
 
     gestor_bitacora.registrar_accion(
         consulta_id,
         accion="analizar_inferencia",
-        detalle="Ejecución de análisis lógico de criterios, exclusiones y probabilidades en Prolog.",
+        detalle="Ejecución de análisis lógico progresivo en Prolog según hallazgos descubiertos.",
         resumen={
+            "evidencia_suficiente": diagnostico_sesion is not None,
             "no_descartables": analisis["diagnosticos_no_descartables"],
             "alarmas": len(analisis["sintomas_alarma"]),
         },
@@ -300,6 +342,9 @@ def analizar_criterios_y_probabilidades(consulta_id: str) -> dict[str, Any]:
     return {
         "consulta_id": consulta_id,
         "caso_id": caso_id,
+        "evidencia_suficiente": diagnostico_sesion is not None,
+        "diagnostico_mas_probable_actual": diagnostico_sesion,
+        "progreso_investigacion": progreso,
         "analisis": analisis,
     }
 
@@ -308,12 +353,12 @@ def analizar_criterios_y_probabilidades(consulta_id: str) -> dict[str, Any]:
 def revisar_contradicciones(consulta_id: str) -> dict[str, Any]:
     sesion = _obtener_sesion_o_404(consulta_id)
     caso_id = sesion["caso_id"]
-    contradicciones = motor_prolog.todas_contradicciones(caso_id)
+    contradicciones = motor_prolog.todas_contradicciones_sesion(consulta_id, caso_id)
 
     gestor_bitacora.registrar_accion(
         consulta_id,
         accion="detectar_contradicciones",
-        detalle="Verificación lógica de inconsistencias entre declaraciones y evidencias.",
+        detalle="Verificación lógica en Prolog de inconsistencias entre elementos descubiertos.",
         resumen={"total_contradicciones": contradicciones["total"]},
     )
     return {
@@ -393,19 +438,41 @@ def emitir_diagnostico(
     )
     sesion = gestor_bitacora.obtener_sesion(consulta_id)
 
+    diag_sesion = motor_prolog.diagnostico_final_sesion(consulta_id, caso_id)
+    evaluacion_sesion = motor_prolog.evaluacion_completa_criterios_sesion(
+        consulta_id, caso_id
+    )
+    contradicciones_sesion = motor_prolog.todas_contradicciones_sesion(
+        consulta_id, caso_id
+    )
+    reglas_diag_sesion = motor_prolog.reglas_activadas_diagnostico_sesion(
+        consulta_id, caso_id
+    )
+
     diag_prolog = motor_prolog.diagnostico_final(caso_id)
     evaluacion = motor_prolog.evaluacion_completa_criterios(caso_id)
-    tratamiento_emitido = motor_prolog.recomendacion_tratamiento(caso_id, diag_emitido)
+    tratamiento_emitido = motor_prolog.recomendacion_tratamiento_sesion(
+        consulta_id, caso_id, diag_emitido
+    )
     tratamiento_prolog = (
         motor_prolog.recomendacion_tratamiento(caso_id, diag_prolog["enfermedad"])
-        if diag_prolog and diag_prolog["enfermedad"] != diag_emitido
+        if diag_prolog
         else tratamiento_emitido
     )
     contradicciones = motor_prolog.todas_contradicciones(caso_id)
     reglas_diag = motor_prolog.reglas_activadas_diagnostico(caso_id)
     reglas_trat = motor_prolog.explicacion_tratamiento(caso_id)
 
+    evidencia_suficiente = diag_sesion is not None
+    respaldado_por_sesion = bool(
+        diag_sesion and diag_sesion["enfermedad"] == diag_emitido
+    )
     acierto = bool(diag_prolog and diag_prolog["enfermedad"] == diag_emitido)
+    advertencia = (
+        None
+        if evidencia_suficiente
+        else "Diagnóstico emitido sin haber descubierto evidencia clínica suficiente en la sesión."
+    )
 
     informe_base = {
         "consulta_id": consulta_id,
@@ -420,6 +487,16 @@ def emitir_diagnostico(
             "diagnostico_emitido": diag_emitido,
             "observaciones": payload.observaciones,
             "acierto_diagnostico": acierto,
+            "evidencia_suficiente": evidencia_suficiente,
+            "respaldado_por_evidencia_descubierta": respaldado_por_sesion,
+            "advertencia": advertencia,
+        },
+        "conclusion_sesion": {
+            "evidencia_suficiente": evidencia_suficiente,
+            "diagnostico_mas_probable": diag_sesion,
+            "ranking_probabilidades": evaluacion_sesion["probabilidades"],
+            "diagnosticos_descartados": evaluacion_sesion["diagnosticos_descartados"],
+            "sintomas_alarma": evaluacion_sesion["sintomas_alarma"],
         },
         "conclusion_prolog": {
             "diagnostico_mas_probable": diag_prolog,
@@ -430,14 +507,19 @@ def emitir_diagnostico(
         },
         "tratamiento_recomendado": tratamiento_emitido,
         "tratamiento_segun_prolog": tratamiento_prolog,
+        "contradicciones_descubiertas": contradicciones_sesion,
         "contradicciones": contradicciones,
         "justificacion_logica": {
+            "reglas_diagnostico_sesion": reglas_diag_sesion,
             "reglas_diagnostico": reglas_diag,
             "reglas_tratamiento": reglas_trat,
         },
         "resumen_investigacion": {
             "acciones_realizadas": list(sesion["acciones_consultadas"]),
             "pruebas_solicitadas": list(sesion["pruebas_solicitadas"]),
+            "evidencias_descubiertas": list(sesion["evidencias_descubiertas"]),
+            "antecedentes_descubiertos": list(sesion["antecedentes_descubiertos"]),
+            "declaraciones_descubiertas": list(sesion["declaraciones_descubiertas"]),
             "pistas_utilizadas": len(sesion["pistas_reveladas"]),
             "total_acciones_bitacora": 0,
         },
@@ -476,3 +558,18 @@ def obtener_informe_caso(consulta_id: str) -> dict[str, Any]:
             detail="El informe final aún no está disponible; primero debe emitirse un diagnóstico.",
         )
     return informe
+
+
+@router.post("/{consulta_id}/reiniciar")
+def reiniciar_consulta(consulta_id: str) -> dict[str, Any]:
+    sesion = _obtener_sesion_o_404(consulta_id)
+    caso_id = sesion["caso_id"]
+    motor_prolog.limpiar_sesion(consulta_id)
+    sesion_reiniciada = gestor_bitacora.reiniciar_sesion(consulta_id)
+    return {
+        "mensaje": f"Consulta '{consulta_id}' reiniciada correctamente.",
+        "sesion": sesion_reiniciada,
+        "caso": motor_prolog.obtener_caso(caso_id),
+        "paciente": motor_prolog.obtener_paciente(caso_id),
+        "enfermedades_candidatas": motor_prolog.listar_enfermedades_candidatas(caso_id),
+    }

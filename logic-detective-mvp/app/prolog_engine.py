@@ -34,6 +34,7 @@ PREDICADOS_DINAMICOS: list[tuple[str, int]] = [
     ("conflicto_evidencia", 4),
     ("medicamento", 8),
     ("interaccion_farmaco", 4),
+    ("descubierto", 3),
 ]
 
 ARCHIVOS_DATOS_RELATIVOS: list[str] = [
@@ -559,8 +560,7 @@ class PrologService:
         cid = self.validar_atomo(caso_id, "caso_id")
         diag = self.validar_atomo(diagnostico, "diagnostico")
         filas = self._query(
-            f"medicamento(MedId, Nombre, _, _, _, _, _, _), "
-            f"api_meds_descartados({cid}, {diag}, MedId, TipoMotivo, Motivo)"
+            f"api_meds_descartados_relevantes({cid}, {diag}, MedId, Nombre, TipoMotivo, Motivo)"
         )
         vistos: set[str] = set()
         salida: list[dict[str, Any]] = []
@@ -643,6 +643,368 @@ class PrologService:
                 )
             )
 
+        return {
+            "diagnostico": self.validar_atomo(diagnostico, "diagnostico"),
+            "medicamentos_indicados": self.medicamentos_indicados(diagnostico),
+            "medicamentos_seguros": seguros,
+            "medicamentos_descartados": descartados,
+            "alternativas_seguras": alternativas,
+            "referencia_medica": referencia,
+        }
+
+    def registrar_descubrimientos(
+        self, consulta_id: str, tipo: str, item_ids: list[str]
+    ) -> list[str]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        tipo_atom = self.validar_atomo(tipo, "tipo")
+        registrados: list[str] = []
+        for item in item_ids:
+            item_atom = self.validar_atomo(item, "item_id")
+            self._execute_bool(
+                f"api_registrar_descubrimiento({cons_id}, {tipo_atom}, {item_atom})"
+            )
+            registrados.append(item_atom)
+        return registrados
+
+    def limpiar_sesion(self, consulta_id: str) -> None:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        self._execute_bool(f"api_limpiar_sesion({cons_id})")
+
+    def obtener_linea_temporal_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_linea_temporal_sesion({cons_id}, {cid}, Horas, EvidenciaId, Tipo, Valor, Descripcion)"
+        )
+        return [
+            {
+                "horas_evolucion": f["Horas"],
+                "evidencia_id": f["EvidenciaId"],
+                "tipo": f["Tipo"],
+                "valor": f["Valor"],
+                "descripcion": f["Descripcion"],
+            }
+            for f in filas
+        ]
+
+    def compatibles_sintomas_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[str]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"enfermedad_candidata({cid}, Enfermedad, _), "
+            f"api_compatibles_sintomas_sesion({cons_id}, {cid}, Enfermedad)"
+        )
+        return list(dict.fromkeys(f["Enfermedad"] for f in filas))
+
+    def compatibles_antecedentes_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[str]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"enfermedad_candidata({cid}, Enfermedad, _), "
+            f"api_compatibles_antecedentes_sesion({cons_id}, {cid}, Enfermedad)"
+        )
+        return list(dict.fromkeys(f["Enfermedad"] for f in filas))
+
+    def compatibles_evolucion_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[str]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_compatibles_evolucion_sesion({cons_id}, {cid}, Enfermedad)"
+        )
+        return list(dict.fromkeys(f["Enfermedad"] for f in filas))
+
+    def criterios_minimos_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[str]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_criterios_minimos_sesion({cons_id}, {cid}, Enfermedad)"
+        )
+        return list(dict.fromkeys(f["Enfermedad"] for f in filas))
+
+    def diagnosticos_descartados_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_descartados_sesion({cons_id}, {cid}, Enfermedad, Motivo)"
+        )
+        vistos: set[tuple[str, str]] = set()
+        salida: list[dict[str, Any]] = []
+        for f in filas:
+            clave = (f["Enfermedad"], f["Motivo"])
+            if clave not in vistos:
+                vistos.add(clave)
+                salida.append({"enfermedad": f["Enfermedad"], "motivo": f["Motivo"]})
+        return salida
+
+    def diagnosticos_no_descartables_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[str]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_no_descartables_sesion({cons_id}, {cid}, Enfermedad)"
+        )
+        return list(dict.fromkeys(f["Enfermedad"] for f in filas))
+
+    def sintomas_alarma_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_alarmas_sesion({cons_id}, {cid}, EvidenciaId, Motivo)"
+        )
+        return [
+            {"evidencia_id": f["EvidenciaId"], "motivo": f["Motivo"]}
+            for f in filas
+        ]
+
+    def evidencias_por_enfermedad_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> dict[str, list[str]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_evidencias_enfermedad_sesion({cons_id}, {cid}, Enfermedad, EvidenciaId)"
+        )
+        mapa: dict[str, list[str]] = {}
+        for f in filas:
+            enf = f["Enfermedad"]
+            ev = f["EvidenciaId"]
+            mapa.setdefault(enf, [])
+            if ev not in mapa[enf]:
+                mapa[enf].append(ev)
+        return mapa
+
+    def probabilidades_diagnostico_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_probabilidad_sesion({cons_id}, {cid}, Enfermedad, Score, Nivel)"
+        )
+        ranking = [
+            {
+                "enfermedad": f["Enfermedad"],
+                "puntaje": f["Score"],
+                "nivel": f["Nivel"],
+            }
+            for f in filas
+        ]
+        ranking.sort(key=lambda item: item["puntaje"], reverse=True)
+        return ranking
+
+    def diagnostico_final_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> dict[str, Any] | None:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_diagnostico_final_sesion({cons_id}, {cid}, Enfermedad, Score, Nivel)"
+        )
+        if not filas:
+            return None
+        f = filas[0]
+        return {
+            "enfermedad": f["Enfermedad"],
+            "puntaje": f["Score"],
+            "nivel": f["Nivel"],
+        }
+
+    def evaluacion_completa_criterios_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> dict[str, Any]:
+        return {
+            "compatibles_sintomas": self.compatibles_sintomas_sesion(consulta_id, caso_id),
+            "compatibles_antecedentes": self.compatibles_antecedentes_sesion(consulta_id, caso_id),
+            "compatibles_evolucion": self.compatibles_evolucion_sesion(consulta_id, caso_id),
+            "criterios_minimos_cumplidos": self.criterios_minimos_sesion(consulta_id, caso_id),
+            "diagnosticos_descartados": self.diagnosticos_descartados_sesion(consulta_id, caso_id),
+            "diagnosticos_no_descartables": self.diagnosticos_no_descartables_sesion(consulta_id, caso_id),
+            "sintomas_alarma": self.sintomas_alarma_sesion(consulta_id, caso_id),
+            "evidencias_por_enfermedad": self.evidencias_por_enfermedad_sesion(consulta_id, caso_id),
+            "enfermedades_asociadas": self.enfermedades_asociadas(caso_id),
+            "probabilidades": self.probabilidades_diagnostico_sesion(consulta_id, caso_id),
+        }
+
+    def contradicciones_declaraciones_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_contradiccion_declaracion_sesion({cons_id}, {cid}, DeclId1, DeclId2, Explicacion)"
+        )
+        return [
+            {
+                "tipo": "declaracion_vs_declaracion",
+                "declaracion_1": f["DeclId1"],
+                "declaracion_2": f["DeclId2"],
+                "explicacion": f["Explicacion"],
+            }
+            for f in filas
+        ]
+
+    def contradicciones_evidencia_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_contradiccion_evidencia_sesion({cons_id}, {cid}, DeclId, EvidenciaId, Explicacion)"
+        )
+        return [
+            {
+                "tipo": "declaracion_vs_evidencia",
+                "declaracion_id": f["DeclId"],
+                "evidencia_id": f["EvidenciaId"],
+                "explicacion": f["Explicacion"],
+            }
+            for f in filas
+        ]
+
+    def todas_contradicciones_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> dict[str, Any]:
+        entre_decl = self.contradicciones_declaraciones_sesion(consulta_id, caso_id)
+        con_ev = self.contradicciones_evidencia_sesion(consulta_id, caso_id)
+        return {
+            "entre_declaraciones": entre_decl,
+            "con_evidencias": con_ev,
+            "total": len(entre_decl) + len(con_ev),
+        }
+
+    def reglas_activadas_diagnostico_sesion(
+        self, consulta_id: str, caso_id: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        filas = self._query(
+            f"api_regla_activada_sesion({cons_id}, {cid}, ReglaId, Categoria, Detalle)"
+        )
+        return [
+            {
+                "regla_id": f["ReglaId"],
+                "categoria": f["Categoria"],
+                "detalle": f["Detalle"],
+            }
+            for f in filas
+        ]
+
+    def medicamentos_seguros_sesion(
+        self, consulta_id: str, caso_id: str, diagnostico: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        diag = self.validar_atomo(diagnostico, "diagnostico")
+        filas = self._query(
+            f"api_meds_seguros_sesion({cons_id}, {cid}, {diag}, MedId, Nombre, DosisRef)"
+        )
+        return [
+            {
+                "medicamento_id": f["MedId"],
+                "nombre": f["Nombre"],
+                "dosis_referencia": f["DosisRef"],
+            }
+            for f in filas
+        ]
+
+    def medicamentos_descartados_sesion(
+        self, consulta_id: str, caso_id: str, diagnostico: str
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        diag = self.validar_atomo(diagnostico, "diagnostico")
+        filas = self._query(
+            f"api_meds_descartados_sesion({cons_id}, {cid}, {diag}, MedId, Nombre, TipoMotivo, Motivo)"
+        )
+        vistos: set[str] = set()
+        salida: list[dict[str, Any]] = []
+        for f in filas:
+            mid = f["MedId"]
+            if mid not in vistos:
+                vistos.add(mid)
+                salida.append(
+                    {
+                        "medicamento_id": mid,
+                        "nombre": f["Nombre"],
+                        "tipo_motivo": f["TipoMotivo"],
+                        "motivo": f["Motivo"],
+                    }
+                )
+        return salida
+
+    def alternativas_seguras_sesion(
+        self,
+        consulta_id: str,
+        caso_id: str,
+        diagnostico: str,
+        med_descartado: str,
+    ) -> list[dict[str, Any]]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        diag = self.validar_atomo(diagnostico, "diagnostico")
+        med = self.validar_atomo(med_descartado, "med_descartado")
+        filas = self._query(
+            f"api_alternativa_segura_sesion({cons_id}, {cid}, {diag}, {med}, AltMedId, AltDosis)"
+        )
+        return [
+            {
+                "medicamento_descartado": med,
+                "alternativa_id": f["AltMedId"],
+                "dosis_referencia": f["AltDosis"],
+            }
+            for f in filas
+        ]
+
+    def requiere_referencia_sesion(
+        self, consulta_id: str, caso_id: str, diagnostico: str
+    ) -> dict[str, Any]:
+        cons_id = self.validar_atomo(consulta_id, "consulta_id")
+        cid = self.validar_atomo(caso_id, "caso_id")
+        diag = self.validar_atomo(diagnostico, "diagnostico")
+        filas = self._query(
+            f"api_requiere_referencia_sesion({cons_id}, {cid}, {diag}, Flag, Motivo)"
+        )
+        if not filas:
+            return {"requiere_referencia": False, "flag": "no", "motivo": ""}
+        f = filas[0]
+        return {
+            "requiere_referencia": f["Flag"] == "si",
+            "flag": f["Flag"],
+            "motivo": f["Motivo"],
+        }
+
+    def recomendacion_tratamiento_sesion(
+        self, consulta_id: str, caso_id: str, diagnostico: str
+    ) -> dict[str, Any]:
+        seguros = self.medicamentos_seguros_sesion(consulta_id, caso_id, diagnostico)
+        descartados = self.medicamentos_descartados_sesion(
+            consulta_id, caso_id, diagnostico
+        )
+        referencia = self.requiere_referencia_sesion(
+            consulta_id, caso_id, diagnostico
+        )
+        alternativas: list[dict[str, Any]] = []
+        for desc in descartados:
+            alternativas.extend(
+                self.alternativas_seguras_sesion(
+                    consulta_id, caso_id, diagnostico, desc["medicamento_id"]
+                )
+            )
         return {
             "diagnostico": self.validar_atomo(diagnostico, "diagnostico"),
             "medicamentos_indicados": self.medicamentos_indicados(diagnostico),

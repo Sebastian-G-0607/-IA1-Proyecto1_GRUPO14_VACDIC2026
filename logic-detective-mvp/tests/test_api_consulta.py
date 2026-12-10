@@ -37,17 +37,32 @@ def test_flujo_completo_investigacion_progresiva_bitacora_e_informe() -> None:
 
     assert client.get(f"/api/consulta/{cid}/informe").status_code == 409
 
+    analisis_vacio = client.get(f"/api/consulta/{cid}/analisis").json()
+    assert analisis_vacio["evidencia_suficiente"] is False
+    assert analisis_vacio["diagnostico_mas_probable_actual"] is None
+    assert analisis_vacio["analisis"]["diagnosticos_descartados"] == []
+    assert analisis_vacio["analisis"]["sintomas_alarma"] == []
+    assert all(
+        p["puntaje"] == 0 and p["nivel"] == "sin_evidencia"
+        for p in analisis_vacio["analisis"]["probabilidades"]
+    )
+    assert client.get(f"/api/consulta/{cid}/linea-temporal").json()["total_eventos"] == 0
+    assert client.get(f"/api/consulta/{cid}/contradicciones").json()["total"] == 0
+
     resp_int_pac = client.get(f"/api/consulta/{cid}/interrogar?emisor=paciente")
     assert resp_int_pac.status_code == 200
     assert all(d["emisor"] == "paciente" for d in resp_int_pac.json()["declaraciones"])
+    assert client.get(f"/api/consulta/{cid}/contradicciones").json()["total"] == 0
 
     resp_int_fam = client.get(f"/api/consulta/{cid}/interrogar?emisor=familiar")
     assert resp_int_fam.status_code == 200
     assert len(resp_int_fam.json()["declaraciones"]) >= 1
+    assert client.get(f"/api/consulta/{cid}/contradicciones").json()["total"] == 1
 
     assert client.get(f"/api/consulta/{cid}/antecedentes").json()["total"] >= 5
     assert client.get(f"/api/consulta/{cid}/sintomas").json()["total"] >= 1
     assert client.get(f"/api/consulta/{cid}/signos").json()["total"] >= 1
+    assert client.get(f"/api/consulta/{cid}/contradicciones").json()["total"] >= 2
 
     pruebas_antes = client.get(f"/api/consulta/{cid}/pruebas").json()["pruebas"]
     assert all(p["solicitada"] is False and p["valor"] is None for p in pruebas_antes)
@@ -63,6 +78,11 @@ def test_flujo_completo_investigacion_progresiva_bitacora_e_informe() -> None:
     assert ns1["solicitada"] is True and ns1["valor"] == "positivo"
     otras = [p for p in pruebas_despues if p["prueba_id"] != "prueba_ns1_dengue"]
     assert all(p["solicitada"] is False and p["valor"] is None for p in otras)
+
+    analisis_parcial = client.get(f"/api/consulta/{cid}/analisis").json()["analisis"]
+    assert len(analisis_parcial["diagnosticos_descartados"]) == 1
+
+    client.post(f"/api/consulta/{cid}/pruebas")
 
     linea = client.get(f"/api/consulta/{cid}/linea-temporal").json()["linea_temporal"]
     assert len(linea) >= 10
@@ -92,6 +112,9 @@ def test_flujo_completo_investigacion_progresiva_bitacora_e_informe() -> None:
     informe = resp_diag.json()
     assert informe["estado"] == "completado"
     assert informe["evaluacion_investigador"]["acierto_diagnostico"] is True
+    assert informe["evaluacion_investigador"]["evidencia_suficiente"] is True
+    assert informe["evaluacion_investigador"]["respaldado_por_evidencia_descubierta"] is True
+    assert informe["conclusion_sesion"]["diagnostico_mas_probable"]["enfermedad"] == "dengue"
     assert informe["conclusion_prolog"]["diagnostico_mas_probable"]["enfermedad"] == "dengue"
     assert any(
         m["medicamento_id"] == "paracetamol"
@@ -116,6 +139,33 @@ def test_flujo_completo_investigacion_progresiva_bitacora_e_informe() -> None:
 
     casos_fin = client.get("/api/consulta/casos").json()["casos"]
     assert next(c for c in casos_fin if c["caso_id"] == "caso_fiebre")["estado"] == "completado"
+
+    resp_reinicio = client.post(f"/api/consulta/{cid}/reiniciar")
+    assert resp_reinicio.status_code == 200
+    assert resp_reinicio.json()["sesion"]["estado"] == "en_progreso"
+    casos_post_reinicio = client.get("/api/consulta/casos").json()["casos"]
+    assert next(c for c in casos_post_reinicio if c["caso_id"] == "caso_fiebre")["estado"] == "en_progreso"
+    assert client.get(f"/api/consulta/{cid}/analisis").json()["evidencia_suficiente"] is False
+
+
+def test_diagnostico_sin_evidencia_y_aislamiento_entre_sesiones() -> None:
+    cid1 = client.post("/api/consulta/iniciar", json={"caso_id": "caso_fiebre"}).json()["consulta_id"]
+    cid2 = client.post("/api/consulta/iniciar", json={"caso_id": "caso_fiebre"}).json()["consulta_id"]
+
+    client.get(f"/api/consulta/{cid1}/sintomas")
+    assert client.get(f"/api/consulta/{cid1}/analisis").json()["evidencia_suficiente"] is True
+    assert client.get(f"/api/consulta/{cid2}/analisis").json()["evidencia_suficiente"] is False
+
+    resp_prem = client.post(
+        f"/api/consulta/{cid2}/diagnosticar",
+        json={"diagnostico": "dengue"},
+    )
+    assert resp_prem.status_code == 200
+    datos_prem = resp_prem.json()
+    assert datos_prem["evaluacion_investigador"]["evidencia_suficiente"] is False
+    assert datos_prem["evaluacion_investigador"]["respaldado_por_evidencia_descubierta"] is False
+    assert datos_prem["evaluacion_investigador"]["advertencia"] is not None
+    assert datos_prem["conclusion_sesion"]["diagnostico_mas_probable"] is None
 
 
 def test_consulta_errores_404_y_400() -> None:
