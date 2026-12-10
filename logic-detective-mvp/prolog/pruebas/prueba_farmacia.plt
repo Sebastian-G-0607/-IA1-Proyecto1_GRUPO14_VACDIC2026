@@ -27,4 +27,17 @@ test(descarta_por_embarazo_y_edad) :-
     retractall(user:paciente(caso_prueba_emb, _, _, _, _, _, _, _)),
     retractall(user:paciente(caso_prueba_nino, _, _, _, _, _, _, _)).
 
+test(bloquea_aine_si_dengue_no_descartado_y_filtra_relevantes) :-
+    assertz(user:caso(caso_dengue_abierto, 'Caso Dengue Abierto', basico, 'Fiebre')),
+    assertz(user:paciente(caso_dengue_abierto, 'Pedro', 25, 70, no, [ninguna], [ninguna], [ninguno])),
+    assertz(user:enfermedad_candidata(caso_dengue_abierto, dengue, 'Dengue')),
+    assertz(user:enfermedad_candidata(caso_dengue_abierto, influenza, 'Influenza')),
+    assertion(medicamento_descartado(caso_dengue_abierto, influenza, ibuprofeno, riesgo_dengue_no_descartado, _)),
+    assertion(\+ medicamento_seguro(caso_dengue_abierto, influenza, ibuprofeno, _)),
+    assertion(medicamento_seguro(caso_dengue_abierto, influenza, paracetamol, _)),
+    assertion(\+ api_meds_descartados_relevantes(caso_fiebre, dengue, pseudoefedrina, _, _, _)),
+    retractall(user:enfermedad_candidata(caso_dengue_abierto, _, _)),
+    retractall(user:paciente(caso_dengue_abierto, _, _, _, _, _, _, _)),
+    retractall(user:caso(caso_dengue_abierto, _, _, _)).
+
 :- end_tests(pharmacy_catalog).
