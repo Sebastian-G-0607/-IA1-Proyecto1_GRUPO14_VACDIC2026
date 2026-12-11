@@ -24,6 +24,10 @@ from app.ui import (
     ruta_interna_nicegui,
     url_informe,
 )
+from app.ui_informe import (
+    enviar_diagnostico_seguro,
+    verificar_estado_tras_incertidumbre,
+)
 
 STORAGE_KEY_CACHE_CONSULTA = "cache_consulta_ui"
 
@@ -348,7 +352,7 @@ def registrar_pagina_consulta(
             with root_notificaciones:
                 ui.navigate.to(ruta_interna_nicegui("/ui/"))
 
-        def _ir_a_informe_o_avisar() -> None:
+        def _ir_a_informe() -> None:
             destino = url_informe(consulta_id)
             if VISTAS_HABILITADAS.get("informe", False):
                 with root_notificaciones:
@@ -360,6 +364,330 @@ def registrar_pagina_consulta(
             )
             _renderizar_aviso_pendiente()
             _notificar(estado["aviso_pendiente"], tipo="info", timeout=5000)
+
+        # --- Diálogo de emisión y confirmación de diagnóstico final (HU-12) ---
+        diag_state: dict[str, Any] = {
+            "paso": "seleccion",  # seleccion | confirmacion | incierto | ya_completado
+            "diagnostico": None,
+            "observaciones": "",
+            "enviando": False,
+            "error": None,
+        }
+        dialogo_diagnostico = ui.dialog().props("persistent")
+        with dialogo_diagnostico:
+            dialogo_diag_card = ui.card().classes(
+                "w-full max-w-lg bg-white rounded-2xl p-6 shadow-xl"
+            )
+
+        def _cerrar_dialogo_diagnostico() -> None:
+            if diag_state["enviando"]:
+                return
+            dialogo_diagnostico.close()
+
+        async def _verificar_estado_envio_incierto(btn_verif: ui.button) -> None:
+            if diag_state["enviando"]:
+                return
+            diag_state["enviando"] = True
+            btn_verif.disable()
+            btn_verif.props("loading")
+            try:
+                res = await verificar_estado_tras_incertidumbre(
+                    api_client, consulta_id
+                )
+            finally:
+                diag_state["enviando"] = False
+
+            if res.estado == "ya_completado":
+                diag_state["paso"] = "ya_completado"
+                diag_state["error"] = res.mensaje
+                _renderizar_dialogo_diagnostico()
+                _notificar(res.mensaje, tipo="positive")
+                return
+            if res.estado == "no_procesado":
+                diag_state["paso"] = "confirmacion"
+                diag_state["error"] = res.mensaje
+                _renderizar_dialogo_diagnostico()
+                _notificar(res.mensaje, tipo="info")
+                return
+            if res.estado == "no_encontrada":
+                dialogo_diagnostico.close()
+                estado["no_encontrada"] = True
+                _limpiar_referencia_por_consulta_id(nicegui_app.storage.user, consulta_id)
+                _renderizar_pantalla_completa()
+                _notificar(res.mensaje, tipo="warning")
+                return
+
+            diag_state["paso"] = "incierto"
+            diag_state["error"] = res.mensaje
+            _renderizar_dialogo_diagnostico()
+            _notificar(res.mensaje, tipo="warning")
+
+        async def _confirmar_envio_diagnostico(btn_conf: ui.button) -> None:
+            if diag_state["enviando"] or not diag_state.get("diagnostico"):
+                return
+            diag_state["enviando"] = True
+            diag_state["error"] = None
+            btn_conf.disable()
+            btn_conf.props("loading")
+            try:
+                res = await enviar_diagnostico_seguro(
+                    api_client=api_client,
+                    consulta_id=consulta_id,
+                    diagnostico=str(diag_state["diagnostico"]),
+                    observaciones=str(diag_state.get("observaciones") or ""),
+                )
+            finally:
+                diag_state["enviando"] = False
+
+            if res.estado == "enviado":
+                dialogo_diagnostico.close()
+                _notificar(res.mensaje, tipo="positive")
+                _ir_a_informe()
+                return
+
+            if res.estado == "ya_completado":
+                diag_state["paso"] = "ya_completado"
+                diag_state["error"] = res.mensaje
+                _renderizar_dialogo_diagnostico()
+                _notificar(res.mensaje, tipo="positive")
+                return
+
+            if res.estado == "incierto":
+                diag_state["paso"] = "incierto"
+                diag_state["error"] = res.mensaje
+                _renderizar_dialogo_diagnostico()
+                _notificar(res.mensaje, tipo="warning")
+                return
+
+            if res.estado == "no_encontrada":
+                dialogo_diagnostico.close()
+                estado["no_encontrada"] = True
+                _limpiar_referencia_por_consulta_id(nicegui_app.storage.user, consulta_id)
+                _renderizar_pantalla_completa()
+                _notificar(res.mensaje, tipo="warning")
+                return
+
+            # no_procesado o error de validación
+            diag_state["paso"] = "confirmacion"
+            diag_state["error"] = res.mensaje
+            _renderizar_dialogo_diagnostico()
+            _notificar(res.mensaje, tipo="negative")
+
+        def _renderizar_dialogo_diagnostico() -> None:
+            dialogo_diag_card.clear()
+            candidatas = estado["candidatas"]
+            caso = estado["caso"]
+            paso_actual = diag_state["paso"]
+
+            with dialogo_diag_card:
+                with ui.row().classes(
+                    "w-full items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100"
+                ):
+                    with ui.row().classes("items-center gap-2"):
+                        ui.icon("fact_check", size="24px").classes("text-teal-700")
+                        ui.label("Emitir diagnóstico final").classes(
+                            "text-lg font-bold text-slate-900"
+                        )
+                    ui.button(
+                        icon="close", on_click=_cerrar_dialogo_diagnostico
+                    ).props("flat round dense size=sm color=blue-grey-7")
+
+                if diag_state.get("error"):
+                    estilo_err = (
+                        "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        if paso_actual == "ya_completado"
+                        else "bg-amber-50 border-amber-200 text-amber-950"
+                        if paso_actual == "incierto"
+                        else "bg-rose-50 border-rose-200 text-rose-900"
+                    )
+                    with ui.row().classes(
+                        f"w-full items-start gap-2 rounded-xl border p-3 mb-3 text-xs {estilo_err}"
+                    ):
+                        ui.icon("info", size="18px").classes("mt-0.5")
+                        ui.label(str(diag_state["error"]))
+
+                if paso_actual == "ya_completado":
+                    ui.label(
+                        "La consulta ya se encuentra completada en el servidor con su informe final generado."
+                    ).classes("text-sm text-slate-700 mb-4")
+                    with ui.row().classes("w-full justify-end gap-2"):
+                        ui.button(
+                            "Cerrar", on_click=_cerrar_dialogo_diagnostico
+                        ).props("flat no-caps color=blue-grey-8")
+
+                        def _abrir_y_cerrar() -> None:
+                            dialogo_diagnostico.close()
+                            _ir_a_informe()
+
+                        ui.button(
+                            "Abrir informe final",
+                            icon="assignment_turned_in",
+                            on_click=_abrir_y_cerrar,
+                        ).props("unelevated no-caps color=teal-8").classes(
+                            "font-bold rounded-lg px-4"
+                        )
+                    return
+
+                if paso_actual == "incierto":
+                    ui.label(
+                        "No se reenvió el diagnóstico automáticamente para evitar duplicados. "
+                        "Verificá primero si el servidor registró el informe."
+                    ).classes("text-sm text-slate-700 mb-4")
+                    with ui.row().classes("w-full justify-end gap-2 flex-wrap"):
+                        ui.button(
+                            "Cancelar", on_click=_cerrar_dialogo_diagnostico
+                        ).props("outline no-caps color=blue-grey-8").classes(
+                            "font-semibold rounded-lg"
+                        )
+                        btn_v = ui.button(
+                            "Verificar estado en el servidor",
+                            icon="refresh",
+                        ).props("unelevated no-caps color=amber-9").classes(
+                            "font-bold rounded-lg px-4"
+                        )
+
+                        async def _click_v(_e: Any, b: ui.button = btn_v) -> None:
+                            await _verificar_estado_envio_incierto(b)
+
+                        btn_v.on_click(_click_v)
+                    return
+
+                if paso_actual == "seleccion":
+                    ui.label(
+                        "Seleccioná una enfermedad candidata del caso y agregá observaciones opcionales."
+                    ).classes("text-sm text-slate-600 mb-3")
+
+                    if not candidatas:
+                        ui.label(
+                            "Este caso no tiene enfermedades candidatas registradas para seleccionar."
+                        ).classes("text-sm text-rose-700 mb-4")
+                        with ui.row().classes("w-full justify-end"):
+                            ui.button(
+                                "Cancelar", on_click=_cerrar_dialogo_diagnostico
+                            ).props("outline no-caps color=blue-grey-8")
+                        return
+
+                    opciones = {
+                        str(c["enfermedad_id"]): f"{c.get('nombre') or c['enfermedad_id']} ({c['enfermedad_id']})"
+                        for c in candidatas
+                        if c.get("enfermedad_id")
+                    }
+                    radio_diag = ui.radio(
+                        opciones,
+                        value=diag_state.get("diagnostico"),
+                    ).classes("w-full mb-3")
+                    radio_diag.on_value_change(
+                        lambda e: diag_state.__setitem__("diagnostico", e.value)
+                    )
+
+                    obs_area = ui.textarea(
+                        label="Observaciones clínicas (opcional)",
+                        value=str(diag_state.get("observaciones") or ""),
+                        placeholder="Ej.: Evitar AINEs por signos de alarma y trombocitopenia.",
+                    ).props("outlined autogrow rows=2").classes("w-full mb-4")
+                    obs_area.on_value_change(
+                        lambda e: diag_state.__setitem__("observaciones", e.value or "")
+                    )
+
+                    def _ir_a_confirmacion() -> None:
+                        if not diag_state.get("diagnostico"):
+                            diag_state["error"] = (
+                                "Seleccioná una enfermedad candidata antes de continuar."
+                            )
+                            _renderizar_dialogo_diagnostico()
+                            return
+                        diag_state["error"] = None
+                        diag_state["paso"] = "confirmacion"
+                        _renderizar_dialogo_diagnostico()
+
+                    with ui.row().classes("w-full justify-end gap-2 flex-wrap"):
+                        ui.button(
+                            "Cancelar", on_click=_cerrar_dialogo_diagnostico
+                        ).props("outline no-caps color=blue-grey-8").classes(
+                            "font-semibold rounded-lg px-4"
+                        )
+                        ui.button(
+                            "Continuar a confirmación",
+                            icon="arrow_forward",
+                            on_click=_ir_a_confirmacion,
+                        ).props("unelevated no-caps color=teal-8").classes(
+                            "font-bold rounded-lg px-4"
+                        )
+                    return
+
+                # paso_actual == "confirmacion"
+                diag_id = str(diag_state.get("diagnostico") or "")
+                diag_nombre = _nombre_enfermedad(diag_id)
+                obs_limpia = str(diag_state.get("observaciones") or "").strip()
+
+                ui.label(
+                    "Confirmá el diagnóstico que vas a enviar al motor Prolog:"
+                ).classes("text-sm text-slate-700 mb-3")
+
+                with ui.column().classes(
+                    "w-full rounded-xl bg-slate-50 border border-slate-200 p-4 gap-2 mb-3"
+                ):
+                    ui.label(
+                        f"Caso: {caso.get('titulo') or caso.get('caso_id') or '—'} · Sesión: {consulta_id}"
+                    ).classes("text-xs text-slate-500 font-mono")
+                    ui.label(f"Diagnóstico a enviar: {diag_nombre}").classes(
+                        "text-base font-extrabold text-teal-900"
+                    )
+                    ui.label(f"Identificador: {diag_id}").classes(
+                        "text-xs font-mono text-slate-500"
+                    )
+                    ui.label(
+                        f"Observaciones: {obs_limpia}"
+                        if obs_limpia
+                        else "Observaciones: sin observaciones adicionales."
+                    ).classes("text-xs text-slate-700")
+
+                ui.label(
+                    "Al confirmar, se cerrará la consulta y se generará el informe final académico. "
+                    "Si pulsás Cancelar, la investigación quedará intacta."
+                ).classes("text-xs text-slate-500 mb-4")
+
+                def _volver_a_seleccion() -> None:
+                    if diag_state["enviando"]:
+                        return
+                    diag_state["error"] = None
+                    diag_state["paso"] = "seleccion"
+                    _renderizar_dialogo_diagnostico()
+
+                with ui.row().classes("w-full justify-end gap-2 flex-wrap"):
+                    ui.button(
+                        "Volver a editar", on_click=_volver_a_seleccion
+                    ).props("flat no-caps color=blue-grey-8").classes(
+                        "font-semibold rounded-lg"
+                    )
+                    ui.button(
+                        "Cancelar", on_click=_cerrar_dialogo_diagnostico
+                    ).props("outline no-caps color=blue-grey-8").classes(
+                        "font-semibold rounded-lg px-3"
+                    )
+                    btn_conf = ui.button(
+                        "Confirmar y enviar diagnóstico",
+                        icon="check_circle",
+                    ).props("unelevated no-caps color=green-8").classes(
+                        "font-bold rounded-lg px-4"
+                    )
+
+                    async def _click_conf(_e: Any, b: ui.button = btn_conf) -> None:
+                        await _confirmar_envio_diagnostico(b)
+
+                    btn_conf.on_click(_click_conf)
+
+        def _abrir_dialogo_diagnostico() -> None:
+            if normalizar_estado_sesion(estado["sesion"].get("estado")) == "completado":
+                _ir_a_informe()
+                return
+            diag_state["paso"] = "seleccion"
+            diag_state["diagnostico"] = None
+            diag_state["observaciones"] = ""
+            diag_state["enviando"] = False
+            diag_state["error"] = None
+            _renderizar_dialogo_diagnostico()
+            dialogo_diagnostico.open()
 
         def _aplicar_cache_en_estado(cache: dict[str, Any]) -> None:
             for clave in (
@@ -574,20 +902,43 @@ def registrar_pagina_consulta(
                         with ui.column().classes("items-end gap-2"):
                             if estado_cod == "completado":
                                 ui.button(
-                                    "Ver informe final (HU-12)",
+                                    "Ver informe final",
                                     icon="assignment_turned_in",
-                                    on_click=_ir_a_informe_o_avisar,
+                                    on_click=_ir_a_informe,
                                 ).props("unelevated no-caps color=white text-color=teal-10").classes(
                                     "font-bold rounded-xl px-4"
                                 )
                             else:
                                 ui.button(
-                                    "Diagnóstico final (HU-12)",
+                                    "Diagnóstico final",
                                     icon="fact_check",
-                                    on_click=_ir_a_informe_o_avisar,
-                                ).props("outline no-caps color=white").classes(
-                                    "font-semibold rounded-xl px-4 text-xs sm:text-sm"
+                                    on_click=_abrir_dialogo_diagnostico,
+                                ).props("unelevated no-caps color=white text-color=teal-10").classes(
+                                    "font-bold rounded-xl px-4 text-xs sm:text-sm shadow-sm"
                                 )
+
+                    if estado_cod == "completado":
+                        diag_guardado = sesion.get("diagnostico_emitido")
+                        with ui.row().classes(
+                            "w-full items-center justify-between gap-3 flex-wrap mt-4 rounded-xl "
+                            "bg-emerald-500/20 border border-emerald-200/40 px-4 py-2.5"
+                        ):
+                            ui.label(
+                                f"Esta consulta ya está completada"
+                                + (
+                                    f" (diagnóstico enviado: {_nombre_enfermedad(str(diag_guardado))})."
+                                    if diag_guardado
+                                    else "."
+                                )
+                                + " Podés abrir el informe final guardado."
+                            ).classes("text-xs sm:text-sm text-emerald-50 font-medium")
+                            ui.button(
+                                "Abrir informe guardado",
+                                icon="open_in_new",
+                                on_click=_ir_a_informe,
+                            ).props("outline dense no-caps color=white").classes(
+                                "font-semibold rounded-lg px-3"
+                            )
 
                     # Indicadores compactos de descubrimiento de la sesión
                     evid_n = len(sesion.get("evidencias_descubiertas") or [])
@@ -1649,10 +2000,13 @@ def registrar_pagina_consulta(
                         _renderizar_error_panel("analizar_sesion")
 
                         if not isinstance(analisis, dict):
-                            ui.label(
-                                "Consultá los criterios y puntajes inferidos por Prolog según los hallazgos descubiertos en esta sesión. "
-                                "La emisión del diagnóstico final se realiza en la HU-12."
-                            ).classes(
+                            texto_analisis = (
+                                "Esta consulta ya fue completada; podés revisar el informe final guardado o consultar el análisis lógico de la sesión."
+                                if normalizar_estado_sesion(estado["sesion"].get("estado")) == "completado"
+                                else "Consultá los criterios y puntajes inferidos por Prolog según los hallazgos descubiertos en esta sesión. "
+                                "Cuando estés listo, usá el botón «Diagnóstico final» para enviar tu decisión y generar el informe."
+                            )
+                            ui.label(texto_analisis).classes(
                                 "text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3.5"
                             )
                         else:

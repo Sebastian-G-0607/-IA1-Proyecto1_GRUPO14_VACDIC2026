@@ -37,7 +37,7 @@ def reset_estado() -> None:
 def test_normalizacion_rutas_y_habilitacion_hu11() -> None:
     assert VISTAS_HABILITADAS["inicio"] is True
     assert VISTAS_HABILITADAS["consulta"] is True
-    assert VISTAS_HABILITADAS["informe"] is False
+    assert VISTAS_HABILITADAS["informe"] is True
     assert VISTAS_HABILITADAS["admin"] is False
 
     assert url_consulta("cons_abc123") == "/ui/consulta/cons_abc123"
