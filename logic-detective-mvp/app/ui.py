@@ -32,7 +32,7 @@ INVESTIGADOR_POR_DEFECTO = "medico_investigador"
 VISTAS_HABILITADAS: dict[str, bool] = {
     "inicio": True,
     "consulta": True,   # Implementada en HU-11 (issue #11)
-    "informe": False,   # Pendiente de HU-12 (issue #12)
+    "informe": True,    # Implementada en HU-12 (issue #12)
     "admin": False,     # Pendiente de HU-13 (issue #13)
 }
 
@@ -92,6 +92,13 @@ class ApiNoEncontradoError(ApiRespuestaError):
 
     def __init__(self, detail: str) -> None:
         super().__init__(404, detail)
+
+
+class ApiConflictoError(ApiRespuestaError):
+    """Error HTTP 409 cuando el recurso aún no está disponible (p. ej., informe pendiente)."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(409, detail)
 
 
 @dataclass
@@ -270,6 +277,8 @@ class ApiConsultaClient:
     ) -> None:
         if resp.status_code == 404:
             raise ApiNoEncontradoError(_extraer_detalle_error(resp))
+        if resp.status_code == 409:
+            raise ApiConflictoError(_extraer_detalle_error(resp))
         if resp.status_code not in codigos_ok:
             raise ApiRespuestaError(resp.status_code, _extraer_detalle_error(resp))
 
@@ -443,6 +452,36 @@ class ApiConsultaClient:
         self._verificar_respuesta_ok(resp)
         return self._parsear_json_dict(
             resp, "La respuesta del análisis de sesión no es JSON válido."
+        )
+
+    # --- Endpoints de diagnóstico e informe final (HU-12) ---
+
+    async def emitir_diagnostico(
+        self,
+        consulta_id: str,
+        diagnostico: str,
+        observaciones: str | None = None,
+    ) -> dict[str, Any]:
+        obs_limpia = (observaciones or "").strip() or None
+        payload: dict[str, Any] = {
+            "diagnostico": diagnostico,
+            "observaciones": obs_limpia,
+        }
+        resp = await self._solicitar(
+            "POST",
+            f"/api/consulta/{consulta_id}/diagnosticar",
+            json_body=payload,
+        )
+        self._verificar_respuesta_ok(resp, codigos_ok=(200,))
+        return self._parsear_json_dict(
+            resp, "La respuesta al emitir el diagnóstico no es JSON válido."
+        )
+
+    async def obtener_informe(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar("GET", f"/api/consulta/{consulta_id}/informe")
+        self._verificar_respuesta_ok(resp, codigos_ok=(200,))
+        return self._parsear_json_dict(
+            resp, "La respuesta del informe final no es JSON válido."
         )
 
 
@@ -1254,8 +1293,10 @@ def crear_interfaz(
     _registrar_paginas(factory)
 
     from app.ui_consulta import registrar_pagina_consulta
+    from app.ui_informe import registrar_pagina_informe
 
     registrar_pagina_consulta(factory)
+    registrar_pagina_informe(factory)
 
     secret = (
         storage_secret
