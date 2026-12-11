@@ -31,7 +31,7 @@ INVESTIGADOR_POR_DEFECTO = "medico_investigador"
 
 VISTAS_HABILITADAS: dict[str, bool] = {
     "inicio": True,
-    "consulta": False,  # Pendiente de HU-11 (issue #11)
+    "consulta": True,   # Implementada en HU-11 (issue #11)
     "informe": False,   # Pendiente de HU-12 (issue #12)
     "admin": False,     # Pendiente de HU-13 (issue #13)
 }
@@ -87,6 +87,13 @@ class ApiRespuestaError(ApiError):
         super().__init__(f"Error HTTP {status_code}: {detail}")
 
 
+class ApiNoEncontradoError(ApiRespuestaError):
+    """Error HTTP 404 cuando la consulta o recurso ya no existe en el backend."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(404, detail)
+
+
 @dataclass
 class CasoVistaItem:
     caso_id: str
@@ -124,6 +131,22 @@ def url_informe(consulta_id: str) -> str:
 
 def url_admin() -> str:
     return RUTA_ADMIN
+
+
+def ruta_interna_nicegui(destino: str) -> str:
+    """Convierte una ruta pública bajo /ui en la ruta interna relativa al mount_path de NiceGUI.
+
+    NiceGUI antepone automáticamente `options.prefix` (`/ui`) al ejecutar `ui.navigate.to(...)`
+    cuando el destino comienza con `/`. Normalizar aquí evita duplicar `/ui/ui/...`.
+    """
+    prefijo = UI_MOUNT_PATH.rstrip("/")
+    if not prefijo:
+        return destino or "/"
+    if destino == prefijo or destino == f"{prefijo}/":
+        return "/"
+    if destino.startswith(f"{prefijo}/"):
+        return destino[len(prefijo):]
+    return destino or "/"
 
 
 def normalizar_estado_sesion(estado_backend: str | None) -> str:
@@ -215,16 +238,40 @@ class ApiConsultaClient:
         method: str,
         path: str,
         *,
+        params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
     ) -> httpx.Response:
         try:
             async with self._crear_cliente() as client:
-                return await client.request(method, path, json=json_body)
+                return await client.request(
+                    method, path, params=params, json=json_body
+                )
         except httpx.RequestError as exc:
             raise ApiConexionError(
                 "No se pudo establecer conexión con la API de Logic Detective. "
                 "Verificá que el servidor esté disponible e intentá nuevamente."
             ) from exc
+
+    @staticmethod
+    def _parsear_json_dict(
+        resp: httpx.Response, mensaje_invalido: str
+    ) -> dict[str, Any]:
+        try:
+            data = resp.json()
+        except Exception as exc:
+            raise ApiRespuestaError(resp.status_code, mensaje_invalido) from exc
+        if not isinstance(data, dict):
+            raise ApiRespuestaError(resp.status_code, mensaje_invalido)
+        return data
+
+    @staticmethod
+    def _verificar_respuesta_ok(
+        resp: httpx.Response, *, codigos_ok: tuple[int, ...] = (200,)
+    ) -> None:
+        if resp.status_code == 404:
+            raise ApiNoEncontradoError(_extraer_detalle_error(resp))
+        if resp.status_code not in codigos_ok:
+            raise ApiRespuestaError(resp.status_code, _extraer_detalle_error(resp))
 
     async def listar_casos(self) -> list[dict[str, Any]]:
         resp = await self._solicitar("GET", "/api/consulta/casos")
@@ -283,6 +330,120 @@ class ApiConsultaClient:
                 resp.status_code, "El formato del estado de la consulta es inválido."
             )
         return data
+
+    # --- Endpoints de solo lectura para la vista de consulta (HU-11) ---
+
+    async def listar_pruebas(
+        self, consulta_id: str, *, incluir_resultados: bool = False
+    ) -> dict[str, Any]:
+        resp = await self._solicitar(
+            "GET",
+            f"/api/consulta/{consulta_id}/pruebas",
+            params={"incluir_resultados": str(incluir_resultados).lower()},
+        )
+        self._verificar_respuesta_ok(resp)
+        data = self._parsear_json_dict(
+            resp, "La respuesta del listado de pruebas no es JSON válido."
+        )
+        if not isinstance(data.get("pruebas"), list):
+            raise ApiRespuestaError(
+                resp.status_code, "El formato del listado de pruebas es inválido."
+            )
+        return data
+
+    async def obtener_bitacora(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar("GET", f"/api/consulta/{consulta_id}/bitacora")
+        self._verificar_respuesta_ok(resp)
+        data = self._parsear_json_dict(
+            resp, "La respuesta de la bitácora no es JSON válido."
+        )
+        if not isinstance(data.get("bitacora"), list):
+            raise ApiRespuestaError(
+                resp.status_code, "El formato de la bitácora es inválido."
+            )
+        return data
+
+    # --- Endpoints de investigación progresiva (registran acciones en backend) ---
+
+    async def interrogar(
+        self, consulta_id: str, *, emisor: str | None = None
+    ) -> dict[str, Any]:
+        params = {"emisor": emisor} if emisor else None
+        resp = await self._solicitar(
+            "GET", f"/api/consulta/{consulta_id}/interrogar", params=params
+        )
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta del interrogatorio no es JSON válido."
+        )
+
+    async def examinar_sintomas(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar("GET", f"/api/consulta/{consulta_id}/sintomas")
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de síntomas no es JSON válido."
+        )
+
+    async def revisar_signos(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar("GET", f"/api/consulta/{consulta_id}/signos")
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de signos clínicos no es JSON válido."
+        )
+
+    async def revisar_antecedentes(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar(
+            "GET", f"/api/consulta/{consulta_id}/antecedentes"
+        )
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de antecedentes no es JSON válido."
+        )
+
+    async def solicitar_prueba(
+        self, consulta_id: str, prueba_id: str
+    ) -> dict[str, Any]:
+        resp = await self._solicitar(
+            "POST",
+            f"/api/consulta/{consulta_id}/pruebas",
+            json_body={"prueba_id": prueba_id},
+        )
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de solicitud de prueba no es JSON válido."
+        )
+
+    async def obtener_linea_temporal(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar(
+            "GET", f"/api/consulta/{consulta_id}/linea-temporal"
+        )
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de la línea temporal no es JSON válido."
+        )
+
+    async def pedir_pista(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar("POST", f"/api/consulta/{consulta_id}/pista")
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de pistas no es JSON válido."
+        )
+
+    async def revisar_contradicciones(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar(
+            "GET", f"/api/consulta/{consulta_id}/contradicciones"
+        )
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta de contradicciones no es JSON válido."
+        )
+
+    async def analizar_sesion(self, consulta_id: str) -> dict[str, Any]:
+        resp = await self._solicitar("GET", f"/api/consulta/{consulta_id}/analisis")
+        self._verificar_respuesta_ok(resp)
+        return self._parsear_json_dict(
+            resp, "La respuesta del análisis de sesión no es JSON válido."
+        )
 
 
 async def construir_catalogo_usuario(
@@ -389,7 +550,7 @@ async def construir_catalogo_usuario(
     return resultado
 
 
-def _inyectar_estilos_base() -> None:
+def inyectar_estilos_base() -> None:
     ui.add_head_html(
         """
         <style>
@@ -431,7 +592,7 @@ def _registrar_paginas(
     @ui.page("/")
     async def pagina_inicio() -> None:
         ui.page_title(NOMBRE_APLICACION)
-        _inyectar_estilos_base()
+        inyectar_estilos_base()
 
         api_client = api_client_factory()
         iniciando_casos: set[str] = set()
@@ -490,7 +651,7 @@ def _registrar_paginas(
         ) -> None:
             if VISTAS_HABILITADAS.get(vista, False):
                 with aviso_container:
-                    ui.navigate.to(destino)
+                    ui.navigate.to(ruta_interna_nicegui(destino))
                 return
             _mostrar_aviso_navegacion(
                 titulo=titulo_aviso,
@@ -1091,6 +1252,10 @@ def crear_interfaz(
 
     factory = api_client_factory or (lambda: ApiConsultaClient(fastapi_app))
     _registrar_paginas(factory)
+
+    from app.ui_consulta import registrar_pagina_consulta
+
+    registrar_pagina_consulta(factory)
 
     secret = (
         storage_secret
