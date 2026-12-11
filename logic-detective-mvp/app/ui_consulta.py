@@ -755,9 +755,6 @@ def registrar_pagina_consulta(
                     ).props("flat dense no-caps color=teal-8").classes(
                         "font-semibold text-sm rounded-lg px-2.5"
                     )
-                    ui.link("API Docs", "/docs", new_tab=True).classes(
-                        "text-xs font-medium text-slate-500 hover:text-teal-700 px-2 py-1 no-underline"
-                    )
 
         # --- Contenedor principal ---
         main_container = ui.column().classes(

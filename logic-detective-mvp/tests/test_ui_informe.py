@@ -36,7 +36,7 @@ def reset_estado() -> None:
 
 def test_ruta_informe_habilitada_y_estados_pendiente_404_y_ok() -> None:
     assert VISTAS_HABILITADAS["informe"] is True
-    assert VISTAS_HABILITADAS["admin"] is False
+    assert VISTAS_HABILITADAS["admin"] is True
     assert url_informe("cons_abc") == "/ui/consulta/cons_abc/informe"
     assert ruta_interna_nicegui("/ui/consulta/cons_abc/informe") == "/consulta/cons_abc/informe"
 

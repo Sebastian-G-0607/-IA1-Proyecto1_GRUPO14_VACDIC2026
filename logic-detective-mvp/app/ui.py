@@ -33,7 +33,7 @@ VISTAS_HABILITADAS: dict[str, bool] = {
     "inicio": True,
     "consulta": True,   # Implementada en HU-11 (issue #11)
     "informe": True,    # Implementada en HU-12 (issue #12)
-    "admin": False,     # Pendiente de HU-13 (issue #13)
+    "admin": True,      # Implementada en HU-13 (issue #13)
 }
 
 ESTADOS_UI: dict[str, dict[str, str]] = {
@@ -197,8 +197,22 @@ def eliminar_consulta_usuario(
 def _extraer_detalle_error(response: httpx.Response) -> str:
     try:
         data = response.json()
-        if isinstance(data, dict) and data.get("detail"):
-            return str(data["detail"])
+        if isinstance(data, dict) and data.get("detail") is not None:
+            detail = data["detail"]
+            if isinstance(detail, list):
+                partes: list[str] = []
+                for err in detail:
+                    if isinstance(err, dict):
+                        loc = ".".join(
+                            str(p) for p in (err.get("loc") or []) if p != "body"
+                        )
+                        msg = str(err.get("msg") or err)
+                        partes.append(f"{loc}: {msg}" if loc else msg)
+                    else:
+                        partes.append(str(err))
+                if partes:
+                    return "; ".join(partes)
+            return str(detail)
     except Exception:
         pass
     texto = response.text.strip()
@@ -749,9 +763,6 @@ def _registrar_paginas(
                     ).props("outline no-caps color=blue-grey-8").classes(
                         "font-semibold text-sm rounded-lg px-3"
                     )
-                    ui.link("API Docs", "/docs", new_tab=True).classes(
-                        "text-xs font-medium text-slate-500 hover:text-teal-700 px-2 py-1 no-underline"
-                    )
 
         # --- Contenido principal ---
         with ui.column().classes(
@@ -1292,11 +1303,13 @@ def crear_interfaz(
     factory = api_client_factory or (lambda: ApiConsultaClient(fastapi_app))
     _registrar_paginas(factory)
 
+    from app.ui_admin import registrar_pagina_admin
     from app.ui_consulta import registrar_pagina_consulta
     from app.ui_informe import registrar_pagina_informe
 
     registrar_pagina_consulta(factory)
     registrar_pagina_informe(factory)
+    registrar_pagina_admin(factory)
 
     secret = (
         storage_secret
