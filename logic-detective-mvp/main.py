@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api_admin import router as admin_router
 from app.api_consulta import router as consulta_router
 from app.prolog_engine import motor_prolog
+from app.ui import UI_MOUNT_PATH, crear_interfaz
 
 app = FastAPI(
     title="Logic Detective: Diagnóstico y Farmacia API",
@@ -44,6 +45,7 @@ def inicio() -> dict[str, object]:
         "casos_disponibles": len(casos),
         "medicamentos_catalogo": len(meds),
         "documentacion": "/docs",
+        "interfaz": UI_MOUNT_PATH,
     }
 
 
@@ -55,3 +57,6 @@ def healthcheck() -> dict[str, object]:
         "prolog_cargado": len(casos) > 0,
         "casos": [c["caso_id"] for c in casos],
     }
+
+
+crear_interfaz(app)
