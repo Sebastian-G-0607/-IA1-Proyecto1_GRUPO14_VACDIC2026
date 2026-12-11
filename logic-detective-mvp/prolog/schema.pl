@@ -44,3 +44,6 @@
 :- dynamic   medicamento/8.
 :- multifile interaccion_farmaco/4. % interaccion_farmaco(PrincipioOClaseA, PrincipioOClaseB, Severidad, Motivo)
 :- dynamic   interaccion_farmaco/4.
+
+:- multifile descubierto/3.
+:- dynamic   descubierto/3.

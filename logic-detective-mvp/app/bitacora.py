@@ -33,6 +33,9 @@ class BitacoraManager:
             "iniciada_en": ahora,
             "finalizada_en": None,
             "pruebas_solicitadas": [],
+            "evidencias_descubiertas": [],
+            "antecedentes_descubiertos": [],
+            "declaraciones_descubiertas": [],
             "pistas_reveladas": [],
             "acciones_consultadas": [],
             "bitacora": [],
@@ -68,11 +71,9 @@ class BitacoraManager:
             sesiones_caso = [
                 s for s in self._sesiones.values() if s["caso_id"] == caso_id
             ]
-            if any(s["estado"] == "completado" for s in sesiones_caso):
-                return "completado"
-            if any(s["estado"] == "en_progreso" for s in sesiones_caso):
-                return "en_progreso"
-            return "sin_iniciar"
+            if not sesiones_caso:
+                return "sin_iniciar"
+            return sesiones_caso[-1]["estado"]
 
     def registrar_accion(
         self,
@@ -122,6 +123,57 @@ class BitacoraManager:
                     f"No existe la consulta '{consulta_id}'."
                 )
             return list(sesion["pruebas_solicitadas"])
+
+    def marcar_descubiertos(
+        self, consulta_id: str, tipo: str, item_ids: list[str]
+    ) -> list[str]:
+        mapa_campos = {
+            "evidencia": "evidencias_descubiertas",
+            "antecedente": "antecedentes_descubiertos",
+            "declaracion": "declaraciones_descubiertas",
+        }
+        campo = mapa_campos.get(tipo)
+        if campo is None:
+            raise ValueError(f"Tipo de descubrimiento no soportado: '{tipo}'.")
+        with self._lock:
+            sesion = self._sesiones.get(consulta_id)
+            if sesion is None:
+                raise SesionNoEncontradaError(
+                    f"No existe la consulta '{consulta_id}'."
+                )
+            for item_id in item_ids:
+                if item_id not in sesion[campo]:
+                    sesion[campo].append(item_id)
+            return list(sesion[campo])
+
+    def reiniciar_sesion(self, consulta_id: str) -> dict[str, Any]:
+        with self._lock:
+            sesion = self._sesiones.get(consulta_id)
+            if sesion is None:
+                raise SesionNoEncontradaError(
+                    f"No existe la consulta '{consulta_id}'."
+                )
+            self._sesiones[consulta_id] = self._sesiones.pop(consulta_id)
+            sesion["estado"] = "en_progreso"
+            sesion["iniciada_en"] = self._ahora_iso()
+            sesion["finalizada_en"] = None
+            sesion["pruebas_solicitadas"] = []
+            sesion["evidencias_descubiertas"] = []
+            sesion["antecedentes_descubiertos"] = []
+            sesion["declaraciones_descubiertas"] = []
+            sesion["pistas_reveladas"] = []
+            sesion["acciones_consultadas"] = []
+            sesion["bitacora"] = []
+            sesion["diagnostico_emitido"] = None
+            sesion["observaciones"] = None
+            sesion["informe_final"] = None
+            self.registrar_accion(
+                consulta_id,
+                accion="reiniciar_consulta",
+                detalle=f"Consulta reiniciada para el caso '{sesion['caso_id']}'.",
+                resumen={"caso_id": sesion["caso_id"]},
+            )
+            return self._copia_publica(sesion)
 
     def registrar_pista_revelada(
         self, consulta_id: str, todas_pistas: list[dict[str, Any]]
@@ -219,6 +271,9 @@ class BitacoraManager:
             "iniciada_en": sesion["iniciada_en"],
             "finalizada_en": sesion["finalizada_en"],
             "pruebas_solicitadas": list(sesion["pruebas_solicitadas"]),
+            "evidencias_descubiertas": list(sesion["evidencias_descubiertas"]),
+            "antecedentes_descubiertos": list(sesion["antecedentes_descubiertos"]),
+            "declaraciones_descubiertas": list(sesion["declaraciones_descubiertas"]),
             "pistas_reveladas": list(sesion["pistas_reveladas"]),
             "acciones_consultadas": list(sesion["acciones_consultadas"]),
             "total_pasos_bitacora": len(sesion["bitacora"]),

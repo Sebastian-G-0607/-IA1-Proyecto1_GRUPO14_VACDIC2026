@@ -51,4 +51,26 @@ test(exclusion_respeta_valor_disparador) :-
     retractall(user:enfermedad_candidata(caso_excl_tmp, _, _)),
     retractall(user:caso(caso_excl_tmp, _, _, _)).
 
+test(inferencia_progresiva_y_aislamiento_sesiones, [nondet]) :-
+    api_limpiar_sesion(cons_test_a),
+    api_limpiar_sesion(cons_test_b),
+    probabilidad_diagnostico_sesion(cons_test_a, caso_fiebre, dengue, Score0, Nivel0),
+    assertion(Score0 == 0),
+    assertion(Nivel0 == sin_evidencia),
+    assertion(\+ diagnostico_mas_probable_sesion(cons_test_a, caso_fiebre, _, _, _)),
+    assertion(\+ diagnostico_descartado_sesion(cons_test_a, caso_fiebre, influenza, _)),
+    linea_temporal_sesion(cons_test_a, caso_fiebre, Linea0),
+    assertion(Linea0 == []),
+    api_registrar_descubrimiento(cons_test_a, evidencia, fiebre_alta),
+    api_registrar_descubrimiento(cons_test_a, evidencia, dolor_retroocular),
+    api_registrar_descubrimiento(cons_test_a, evidencia, prueba_influenza),
+    diagnostico_mas_probable_sesion(cons_test_a, caso_fiebre, EnfA, ScoreA, _),
+    assertion(EnfA == dengue),
+    assertion(ScoreA > 0),
+    assertion(diagnostico_descartado_sesion(cons_test_a, caso_fiebre, influenza, _)),
+    assertion(\+ diagnostico_mas_probable_sesion(cons_test_b, caso_fiebre, _, _, _)),
+    assertion(\+ diagnostico_descartado_sesion(cons_test_b, caso_fiebre, influenza, _)),
+    api_limpiar_sesion(cons_test_a),
+    api_limpiar_sesion(cons_test_b).
+
 :- end_tests(inference_engine).

@@ -32,4 +32,18 @@ test(api_plana_y_crud_dinamico) :-
     api_eliminar_medicamento(med_temp),
     assertion(\+ medicamento(med_temp, _, _, _, _, _, _, _)).
 
+test(contradicciones_progresivas_requieren_ambos_elementos) :-
+    api_limpiar_sesion(cons_contra_1),
+    assertion(\+ contradiccion_entre_declaraciones_sesion(cons_contra_1, caso_fiebre, _, _, _)),
+    assertion(\+ contradiccion_con_evidencia_sesion(cons_contra_1, caso_fiebre, _, _, _)),
+    api_registrar_descubrimiento(cons_contra_1, declaracion, decl_f1),
+    api_registrar_descubrimiento(cons_contra_1, declaracion, decl_f3),
+    assertion(\+ contradiccion_entre_declaraciones_sesion(cons_contra_1, caso_fiebre, _, _, _)),
+    assertion(\+ contradiccion_con_evidencia_sesion(cons_contra_1, caso_fiebre, _, _, _)),
+    api_registrar_descubrimiento(cons_contra_1, declaracion, decl_f2),
+    assertion(contradiccion_entre_declaraciones_sesion(cons_contra_1, caso_fiebre, decl_f1, decl_f2, _)),
+    api_registrar_descubrimiento(cons_contra_1, evidencia, rash_petequial),
+    assertion(contradiccion_con_evidencia_sesion(cons_contra_1, caso_fiebre, decl_f3, rash_petequial, _)),
+    api_limpiar_sesion(cons_contra_1).
+
 :- end_tests(contradictions_explainer).

@@ -67,3 +67,33 @@ def test_sincronizacion_inmediata_admin_a_prolog() -> None:
         assert encontrado[0]["tipo_motivo"] == "edad"
     finally:
         motor_prolog.recargar()
+
+
+def test_inferencia_progresiva_por_sesion_y_filtro_farmacia() -> None:
+    motor_prolog.recargar()
+    cons_a = "cons_unit_a"
+    cons_b = "cons_unit_b"
+    motor_prolog.limpiar_sesion(cons_a)
+    motor_prolog.limpiar_sesion(cons_b)
+
+    assert motor_prolog.diagnostico_final_sesion(cons_a, "caso_fiebre") is None
+    assert motor_prolog.obtener_linea_temporal_sesion(cons_a, "caso_fiebre") == []
+    assert motor_prolog.todas_contradicciones_sesion(cons_a, "caso_fiebre")["total"] == 0
+
+    motor_prolog.registrar_descubrimientos(
+        cons_a, "evidencia", ["fiebre_alta", "dolor_retroocular", "prueba_ns1_dengue"]
+    )
+    diag_a = motor_prolog.diagnostico_final_sesion(cons_a, "caso_fiebre")
+    assert diag_a is not None
+    assert diag_a["enfermedad"] == "dengue"
+    assert motor_prolog.diagnostico_final_sesion(cons_b, "caso_fiebre") is None
+
+    descartados_amebiasis = motor_prolog.medicamentos_descartados(
+        "caso_digestivo", "amebiasis"
+    )
+    ids_amebiasis = {m["medicamento_id"] for m in descartados_amebiasis}
+    assert "pseudoefedrina" not in ids_amebiasis
+    assert "doxiciclina" not in ids_amebiasis
+
+    motor_prolog.limpiar_sesion(cons_a)
+    motor_prolog.limpiar_sesion(cons_b)

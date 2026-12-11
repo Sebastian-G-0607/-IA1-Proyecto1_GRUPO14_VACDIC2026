@@ -40,6 +40,14 @@ medicamento_descartado(_, Diagnostico, MedId, contraindicacion_diagnostico, Moti
     !,
     format(atom(Motivo), '~w esta contraindicado en ~w.', [Nombre, Diagnostico]).
 
+medicamento_descartado(CasoId, Diagnostico, MedId, riesgo_dengue_no_descartado, Motivo) :-
+    Diagnostico \= dengue,
+    medicamento(MedId, Nombre, _, aine, _, Contraindicaciones, _, _),
+    miembro_rec(dengue, Contraindicaciones),
+    diagnostico_no_descartable(CasoId, dengue),
+    !,
+    format(atom(Motivo), '~w (AINE) descartado porque dengue sigue como candidata no descartada en el caso.', [Nombre]).
+
 medicamento_descartado(CasoId, _, MedId, contraindicacion_cronica, Motivo) :-
     paciente(CasoId, _, _, _, _, _, Cronicas, _),
     medicamento(MedId, Nombre, _, _, _, Contraindicaciones, _, _),
@@ -115,3 +123,60 @@ tratamiento_recomendado(CasoId, Diagnostico, MedsSeguros, MedsDescartados, Refer
             MedsDescartados),
     requiere_referencia_medica_caso(CasoId, Diagnostico, RefFlag, RefMotivo),
     Referencia = RefFlag-RefMotivo.
+
+medicamento_relevante_diagnostico(CasoId, Diagnostico, MedId) :-
+    medicamento(MedId, _, _, Clase, Indicaciones, Contraindicaciones, _, _),
+    (   miembro_rec(Diagnostico, Indicaciones)
+    ->  true
+    ;   miembro_rec(Diagnostico, Contraindicaciones)
+    ->  true
+    ;   Diagnostico \= dengue,
+        Clase == aine,
+        miembro_rec(dengue, Contraindicaciones),
+        diagnostico_no_descartable(CasoId, dengue)
+    ).
+
+medicamento_relevante_diagnostico_sesion(ConsultaId, CasoId, Diagnostico, MedId) :-
+    medicamento(MedId, _, _, Clase, Indicaciones, Contraindicaciones, _, _),
+    (   miembro_rec(Diagnostico, Indicaciones)
+    ->  true
+    ;   miembro_rec(Diagnostico, Contraindicaciones)
+    ->  true
+    ;   Diagnostico \= dengue,
+        Clase == aine,
+        miembro_rec(dengue, Contraindicaciones),
+        diagnostico_no_descartable_sesion(ConsultaId, CasoId, dengue)
+    ).
+
+medicamento_descartado_sesion(ConsultaId, CasoId, Diagnostico, MedId, riesgo_dengue_no_descartado, Motivo) :-
+    Diagnostico \= dengue,
+    medicamento(MedId, Nombre, _, aine, _, Contraindicaciones, _, _),
+    miembro_rec(dengue, Contraindicaciones),
+    diagnostico_no_descartable_sesion(ConsultaId, CasoId, dengue),
+    \+ medicamento_descartado(CasoId, Diagnostico, MedId, alergia, _),
+    !,
+    format(atom(Motivo), '~w (AINE) descartado porque dengue aun no ha sido descartado en la investigacion.', [Nombre]).
+medicamento_descartado_sesion(_, CasoId, Diagnostico, MedId, Tipo, Motivo) :-
+    medicamento_descartado(CasoId, Diagnostico, MedId, Tipo, Motivo).
+
+medicamento_seguro_sesion(ConsultaId, CasoId, Diagnostico, MedId, DosisRef) :-
+    medicamento(MedId, _, _, _, Indicaciones, _, _, DosisRef),
+    miembro_rec(Diagnostico, Indicaciones),
+    \+ medicamento_descartado_sesion(ConsultaId, CasoId, Diagnostico, MedId, _, _).
+
+alternativa_segura_sesion(ConsultaId, CasoId, Diagnostico, MedDescartado, AltMedId, AltDosis) :-
+    medicamento(MedDescartado, _, PA1, _, _, _, _, _),
+    medicamento(AltMedId, _, PA2, _, _, _, _, AltDosis),
+    AltMedId \= MedDescartado,
+    PA1 \= PA2,
+    medicamento_seguro_sesion(ConsultaId, CasoId, Diagnostico, AltMedId, AltDosis).
+
+requiere_referencia_medica_sesion(ConsultaId, CasoId, _, si, Motivo) :-
+    sintoma_alarma_presente_sesion(ConsultaId, CasoId, _, Motivo),
+    !.
+requiere_referencia_medica_sesion(ConsultaId, CasoId, Diagnostico, si,
+                                  'No existen medicamentos seguros disponibles para este perfil clinico; referir a medico especialista.') :-
+    medicamentos_indicados(Diagnostico, Indicados),
+    \+ (miembro_rec(MedId, Indicados), medicamento_seguro_sesion(ConsultaId, CasoId, Diagnostico, MedId, _)),
+    !.
+requiere_referencia_medica_sesion(_, _, _, no, 'Tratamiento seguro disponible bajo seguimiento clinico.').

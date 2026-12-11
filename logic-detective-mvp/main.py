@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api_admin import router as admin_router
 from app.api_consulta import router as consulta_router
 from app.prolog_engine import motor_prolog
 
@@ -10,7 +11,8 @@ app = FastAPI(
     title="Logic Detective: Diagnóstico y Farmacia API",
     description=(
         "API REST del sistema experto médico-farmacéutico basado en SWI-Prolog y PySwip. "
-        "Incluye el módulo de consulta progresiva con bitácora e informe final (HU-08)."
+        "Incluye el módulo de consulta progresiva con bitácora e informe final (HU-08) "
+        "y el módulo administrativo sincronizado en tiempo real con Prolog (HU-09)."
     ),
     version="1.0.0",
 )
@@ -24,6 +26,7 @@ app.add_middleware(
 )
 
 app.include_router(consulta_router)
+app.include_router(admin_router)
 
 
 @app.get("/", tags=["Sistema"])
