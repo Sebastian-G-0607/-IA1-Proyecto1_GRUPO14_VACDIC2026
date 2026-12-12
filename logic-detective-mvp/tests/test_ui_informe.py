@@ -124,7 +124,7 @@ def test_envio_diagnostico_reapertura_solo_lectura_y_estado_completado_en_inicio
     assert item.consulta_id == cid
     assert item.estado_codigo == "completado"
     assert item.etiqueta_estado == "Completado"
-    assert item.etiqueta_accion == "Ver resultado"
+    assert item.etiqueta_accion == "Ver informe"
 
 
 def test_perdida_conexion_en_post_verifica_estado_sin_reintentar_post() -> None:

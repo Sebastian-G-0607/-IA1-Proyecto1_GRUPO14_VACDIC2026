@@ -28,9 +28,8 @@ from app.ui import (
 )
 
 AVISO_SIMULACION_ACADEMICA = (
-    "Simulación académica · Todo diagnóstico, puntaje, justificación lógica y "
-    "recomendación farmacológica proviene exclusivamente del motor experto en SWI-Prolog. "
-    "Este informe tiene propósito educativo y no sustituye una evaluación clínica real."
+    "Simulación académica: los diagnósticos, puntajes, justificaciones y tratamientos son "
+    "generados por SWI-Prolog con fines educativos y no sustituyen una evaluación médica real."
 )
 
 NIVEL_PROB_INFORME_UI: dict[str, tuple[str, str]] = {
@@ -134,7 +133,7 @@ async def verificar_estado_tras_incertidumbre(
             estado="no_procesado",
             mensaje=(
                 "Se verificó en el servidor que el diagnóstico todavía no fue registrado. "
-                "Podés intentar confirmarlo nuevamente."
+                "Puedes intentar confirmarlo nuevamente."
             ),
         )
     except ApiNoEncontradoError as exc:
@@ -149,8 +148,8 @@ async def verificar_estado_tras_incertidumbre(
         return EnvioDiagnosticoResult(
             estado="incierto",
             mensaje=(
-                "No se pudo establecer conexión para confirmar si el servidor procesó el diagnóstico. "
-                f"Verificá nuevamente antes de reenviar ({exc})."
+                "No se pudo conectar para confirmar si el servidor procesó el diagnóstico. "
+                f"Verifica nuevamente antes de reenviar ({exc})."
             ),
         )
 
@@ -166,16 +165,16 @@ async def verificar_estado_tras_incertidumbre(
             estado="ya_completado",
             informe=None,
             mensaje=(
-                "El servidor indica que la consulta ya está completada. "
-                "Podés abrir el informe final guardado."
+                "La consulta ya está completada en el servidor. "
+                "Puedes abrir el informe final guardado."
             ),
         )
 
     return EnvioDiagnosticoResult(
         estado="no_procesado",
         mensaje=(
-            "La consulta sigue en curso en el servidor sin diagnóstico emitido. "
-            "Podés intentar enviarlo nuevamente."
+            "La consulta sigue en curso sin diagnóstico emitido. "
+            "Puedes intentar enviarlo nuevamente."
         ),
     )
 
@@ -214,12 +213,12 @@ async def enviar_diagnostico_seguro(
         elif verificacion.estado == "no_procesado":
             verificacion.mensaje = (
                 "Se perdió la conexión durante el envío y el servidor confirmó que el "
-                "diagnóstico no fue registrado. Podés intentar enviarlo nuevamente."
+                "diagnóstico no fue registrado. Puedes intentar enviarlo nuevamente."
             )
         elif verificacion.estado == "incierto":
             verificacion.mensaje = (
                 "Se perdió la conexión y no se pudo confirmar si el servidor procesó el envío. "
-                "Usá «Verificar estado» antes de volver a enviar para evitar duplicados."
+                "Usa «Verificar estado» antes de volver a enviar para evitar duplicados."
             )
         return verificacion
     except ApiNoEncontradoError as exc:
@@ -637,7 +636,7 @@ def registrar_pagina_informe(
                         "font-semibold rounded-lg px-3"
                     )
                     ui.button(
-                        "Ver investigación",
+                        "Investigación",
                         icon="science",
                         on_click=_ir_investigacion,
                     ).props("flat dense no-caps color=teal-8").classes(
@@ -662,7 +661,7 @@ def registrar_pagina_informe(
                     )
 
                     btn_descargar_hdr = ui.button(
-                        "Descargar informe (HTML)",
+                        "Descargar HTML",
                         icon="download",
                         on_click=_descargar_informe,
                     ).props("unelevated dense no-caps color=teal-8").classes(
@@ -983,7 +982,7 @@ def registrar_pagina_informe(
                             )
                             ui.label(
                                 f"La consulta «{consulta_id}» ya no existe en el servidor. "
-                                "Volvé a Inicio para seleccionar un caso."
+                                "Vuelve a Inicio para seleccionar un caso."
                             ).classes("text-sm text-slate-600")
                             ui.button(
                                 "Volver a Inicio",
@@ -1139,7 +1138,7 @@ def registrar_pagina_informe(
                             ).classes("text-xs text-teal-100/90")
 
                         ui.button(
-                            "Descargar copia (HTML)",
+                            "Descargar HTML",
                             icon="download",
                             on_click=_descargar_informe,
                         ).props("unelevated no-caps color=white text-color=teal-10").classes(
@@ -1299,14 +1298,14 @@ def registrar_pagina_informe(
                 ):
                     _renderizar_conclusion_card(
                         "Conclusión según evidencia descubierta en la sesión",
-                        "Evaluación en Prolog restringida únicamente a lo descubierto durante esta consulta.",
+                        "Con los hallazgos descubiertos en esta consulta.",
                         conc_sesion,
                         mapa_nombres,
                         acento_clases="border-teal-200",
                     )
                     _renderizar_conclusion_card(
                         "Conclusión según el caso completo (Prolog)",
-                        "Evaluación de referencia en Prolog con toda la base clínica del caso.",
+                        "Con toda la base clínica del caso.",
                         conc_prolog,
                         mapa_nombres,
                         acento_clases="border-indigo-200",
@@ -1314,8 +1313,8 @@ def registrar_pagina_informe(
 
                 # Tratamiento recomendado (y referencia según Prolog si difiere)
                 _renderizar_tratamiento_card(
-                    "Recomendación farmacológica para el diagnóstico enviado",
-                    "Evaluación de seguridad, contraindicaciones e interacciones calculada por Prolog.",
+                    "Recomendación farmacológica",
+                    "Evaluación de seguridad e interacciones en Prolog.",
                     trat_emitido,
                     mapa_nombres,
                 )
@@ -1325,188 +1324,171 @@ def registrar_pagina_informe(
                     and trat_prolog.get("diagnostico") != trat_emitido.get("diagnostico")
                 ):
                     _renderizar_tratamiento_card(
-                        "Referencia farmacológica según diagnóstico más probable (Prolog)",
-                        "Tratamiento de referencia para el diagnóstico más probable del caso completo.",
+                        "Tratamiento de referencia (caso completo)",
+                        "Para el diagnóstico más probable del caso completo.",
                         trat_prolog,
                         mapa_nombres,
                     )
 
-                # Explicación lógica (Reglas activadas y Contradicciones)
-                with ui.element("div").classes(
-                    "w-full grid grid-cols-1 lg:grid-cols-2 gap-5"
-                ):
-                    # Reglas activadas
-                    with ui.card().classes(
-                        "w-full bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col gap-3"
-                    ):
-                        with ui.row().classes("items-center gap-2"):
-                            ui.icon("psychology", size="22px").classes("text-teal-700")
-                            ui.label("Explicación lógica · Reglas activadas").classes(
-                                "text-base font-bold text-slate-900"
-                            )
+                # Secciones desplegables para detalles extensos (reglas, contradicciones y bitácora)
+                reglas_ses = list(justif.get("reglas_diagnostico_sesion") or [])
+                reglas_all = list(justif.get("reglas_diagnostico") or [])
+                reglas_trat = list(justif.get("reglas_tratamiento") or [])
+                total_reglas = len(reglas_ses) + len(reglas_all) + len(reglas_trat)
 
-                        for sub_r, lista_r in (
-                            (
-                                "Reglas diagnósticas activadas en la sesión",
-                                list(justif.get("reglas_diagnostico_sesion") or []),
-                            ),
-                            (
-                                "Reglas diagnósticas del caso completo",
-                                list(justif.get("reglas_diagnostico") or []),
-                            ),
-                        ):
-                            ui.label(f"{sub_r} ({len(lista_r)})").classes(
-                                "text-xs font-bold text-slate-700 pt-1"
-                            )
-                            if not lista_r:
-                                ui.label("Sin reglas activadas.").classes(
+                entre_ses = list(contrad_ses.get("entre_declaraciones") or [])
+                con_ev_ses = list(contrad_ses.get("con_evidencias") or [])
+                total_c_ses = int(contrad_ses.get("total", len(entre_ses) + len(con_ev_ses)))
+                entre_all = list(contrad_all.get("entre_declaraciones") or [])
+                con_ev_all = list(contrad_all.get("con_evidencias") or [])
+                total_c_all = int(contrad_all.get("total", len(entre_all) + len(con_ev_all)))
+
+                with ui.column().classes("w-full gap-3"):
+                    with ui.expansion(
+                        f"Explicación lógica · Reglas activadas ({total_reglas})",
+                        icon="psychology",
+                        value=False,
+                    ).classes(
+                        "w-full bg-white border border-slate-200 rounded-2xl shadow-sm"
+                    ):
+                        with ui.column().classes("w-full p-2 gap-3"):
+                            for sub_r, lista_r in (
+                                ("Reglas diagnósticas activadas en la sesión", reglas_ses),
+                                ("Reglas diagnósticas del caso completo", reglas_all),
+                            ):
+                                ui.label(f"{sub_r} ({len(lista_r)})").classes(
+                                    "text-xs font-bold text-slate-700 pt-1"
+                                )
+                                if not lista_r:
+                                    ui.label("Sin reglas activadas.").classes(
+                                        "text-xs text-slate-500"
+                                    )
+                                else:
+                                    with ui.column().classes("w-full gap-1.5"):
+                                        for r in lista_r:
+                                            with ui.element("div").classes(
+                                                "w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs"
+                                            ):
+                                                with ui.row().classes(
+                                                    "items-center justify-between gap-2 flex-wrap"
+                                                ):
+                                                    ui.label(str(r.get("regla_id") or "")).classes(
+                                                        "font-mono font-semibold text-teal-800"
+                                                    )
+                                                    ui.label(str(r.get("categoria") or "")).classes(
+                                                        "bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600"
+                                                    )
+                                                ui.label(str(r.get("detalle") or "")).classes(
+                                                    "text-slate-700 mt-1"
+                                                )
+
+                            ui.label(
+                                f"Reglas de evaluación farmacológica ({len(reglas_trat)})"
+                            ).classes("text-xs font-bold text-slate-700 pt-1")
+                            if not reglas_trat:
+                                ui.label("Sin reglas farmacológicas registradas.").classes(
                                     "text-xs text-slate-500"
                                 )
                             else:
                                 with ui.column().classes("w-full gap-1.5"):
-                                    for r in lista_r:
+                                    for rt in reglas_trat:
+                                        est = str(rt.get("estado") or "")
+                                        est_cls = (
+                                            "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                            if est in {"seguro", "recomendado"}
+                                            else "bg-rose-50 text-rose-800 border border-rose-200"
+                                        )
                                         with ui.element("div").classes(
                                             "w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs"
                                         ):
                                             with ui.row().classes(
                                                 "items-center justify-between gap-2 flex-wrap"
                                             ):
-                                                ui.label(str(r.get("regla_id") or "")).classes(
-                                                    "font-mono font-semibold text-teal-800"
+                                                ui.label(str(rt.get("medicamento_id") or "")).classes(
+                                                    "font-mono font-semibold text-slate-800"
                                                 )
-                                                ui.label(str(r.get("categoria") or "")).classes(
-                                                    "bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-600"
+                                                ui.label(est).classes(
+                                                    f"px-2 py-0.5 rounded-full font-semibold {est_cls}"
                                                 )
-                                            ui.label(str(r.get("detalle") or "")).classes(
+                                            ui.label(str(rt.get("detalle") or "")).classes(
                                                 "text-slate-700 mt-1"
                                             )
 
-                        reglas_trat = list(justif.get("reglas_tratamiento") or [])
-                        ui.label(
-                            f"Reglas de evaluación farmacológica ({len(reglas_trat)})"
-                        ).classes("text-xs font-bold text-slate-700 pt-1")
-                        if not reglas_trat:
-                            ui.label("Sin reglas farmacológicas registradas.").classes(
-                                "text-xs text-slate-500"
-                            )
-                        else:
-                            with ui.column().classes("w-full gap-1.5"):
-                                for rt in reglas_trat:
-                                    est = str(rt.get("estado") or "")
-                                    est_cls = (
-                                        "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                        if est == "seguro"
-                                        else "bg-rose-50 text-rose-800 border border-rose-200"
-                                    )
-                                    with ui.element("div").classes(
-                                        "w-full rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs"
-                                    ):
-                                        with ui.row().classes(
-                                            "items-center justify-between gap-2 flex-wrap"
-                                        ):
-                                            ui.label(str(rt.get("medicamento_id") or "")).classes(
-                                                "font-mono font-semibold text-slate-800"
-                                            )
-                                            ui.label(est).classes(
-                                                f"px-2 py-0.5 rounded-full font-semibold {est_cls}"
-                                            )
-                                        ui.label(str(rt.get("detalle") or "")).classes(
-                                            "text-slate-700 mt-1"
-                                        )
-
-                    # Contradicciones
-                    with ui.card().classes(
-                        "w-full bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col gap-3"
+                    with ui.expansion(
+                        f"Contradicciones detectadas (sesión: {total_c_ses} · caso completo: {total_c_all})",
+                        icon="gpp_maybe",
+                        value=False,
+                    ).classes(
+                        "w-full bg-white border border-slate-200 rounded-2xl shadow-sm"
                     ):
-                        with ui.row().classes("items-center gap-2"):
-                            ui.icon("gpp_maybe", size="22px").classes("text-amber-700")
-                            ui.label("Contradicciones detectadas").classes(
-                                "text-base font-bold text-slate-900"
-                            )
+                        with ui.column().classes("w-full p-2 gap-3"):
+                            for sub_c, entre, con_ev, total_c in (
+                                ("Descubiertas durante la sesión", entre_ses, con_ev_ses, total_c_ses),
+                                ("Contradicciones totales del caso", entre_all, con_ev_all, total_c_all),
+                            ):
+                                ui.label(f"{sub_c} ({total_c})").classes(
+                                    "text-xs font-bold text-slate-700 pt-1"
+                                )
+                                if total_c == 0:
+                                    ui.label("Sin contradicciones detectadas.").classes(
+                                        "text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 w-full"
+                                    )
+                                else:
+                                    with ui.column().classes("w-full gap-1.5"):
+                                        for c in entre:
+                                            with ui.element("div").classes(
+                                                "w-full rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs"
+                                            ):
+                                                ui.label(
+                                                    f"Declaración vs Declaración ({c.get('declaracion_1', '')} ↔ {c.get('declaracion_2', '')})"
+                                                ).classes("font-bold text-amber-950")
+                                                ui.label(str(c.get("explicacion") or "")).classes(
+                                                    "text-amber-900 mt-0.5"
+                                                )
+                                        for c in con_ev:
+                                            with ui.element("div").classes(
+                                                "w-full rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-xs"
+                                            ):
+                                                ui.label(
+                                                    f"Declaración vs Evidencia ({c.get('declaracion_id', '')} ↔ {c.get('evidencia_id', '')})"
+                                                ).classes("font-bold text-rose-950")
+                                                ui.label(str(c.get("explicacion") or "")).classes(
+                                                    "text-rose-900 mt-0.5"
+                                                )
 
-                        for sub_c, cont_obj in (
-                            ("Descubiertas durante la sesión", contrad_ses),
-                            ("Contradicciones totales del caso", contrad_all),
-                        ):
-                            entre = list(cont_obj.get("entre_declaraciones") or [])
-                            con_ev = list(cont_obj.get("con_evidencias") or [])
-                            total_c = int(cont_obj.get("total", len(entre) + len(con_ev)))
-                            ui.label(f"{sub_c} ({total_c})").classes(
-                                "text-xs font-bold text-slate-700 pt-1"
-                            )
-                            if total_c == 0:
-                                ui.label("Sin contradicciones detectadas.").classes(
-                                    "text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 w-full"
+                    with ui.expansion(
+                        f"Bitácora del caso ({len(bitacora)} pasos · Pruebas: {len(resumen.get('pruebas_solicitadas') or [])} · Pistas: {resumen.get('pistas_utilizadas', 0)})",
+                        icon="receipt_long",
+                        value=False,
+                    ).classes(
+                        "w-full bg-white border border-slate-200 rounded-2xl shadow-sm"
+                    ):
+                        with ui.column().classes("w-full p-2 gap-2"):
+                            if not bitacora:
+                                ui.label("Sin entradas en la bitácora del informe.").classes(
+                                    "text-sm text-slate-500"
                                 )
                             else:
-                                with ui.column().classes("w-full gap-1.5"):
-                                    for c in entre:
-                                        with ui.element("div").classes(
-                                            "w-full rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs"
-                                        ):
-                                            ui.label(
-                                                f"Declaración vs Declaración ({c.get('declaracion_1', '')} ↔ {c.get('declaracion_2', '')})"
-                                            ).classes("font-bold text-amber-950")
-                                            ui.label(str(c.get("explicacion") or "")).classes(
-                                                "text-amber-900 mt-0.5"
-                                            )
-                                    for c in con_ev:
-                                        with ui.element("div").classes(
-                                            "w-full rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-xs"
-                                        ):
-                                            ui.label(
-                                                f"Declaración vs Evidencia ({c.get('declaracion_id', '')} ↔ {c.get('evidencia_id', '')})"
-                                            ).classes("font-bold text-rose-950")
-                                            ui.label(str(c.get("explicacion") or "")).classes(
-                                                "text-rose-900 mt-0.5"
-                                            )
-
-                # Bitácora del caso y resumen de investigación
-                with ui.card().classes(
-                    "w-full bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col gap-3"
-                ):
-                    with ui.row().classes(
-                        "w-full items-center justify-between gap-2 flex-wrap"
-                    ):
-                        with ui.row().classes("items-center gap-2"):
-                            ui.icon("receipt_long", size="22px").classes("text-teal-700")
-                            ui.label("Bitácora del caso").classes(
-                                "text-base font-bold text-slate-900"
-                            )
-                        ui.label(
-                            f"{len(bitacora)} pasos · "
-                            f"Pruebas: {len(resumen.get('pruebas_solicitadas') or [])} · "
-                            f"Pistas: {resumen.get('pistas_utilizadas', 0)}"
-                        ).classes(
-                            "text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full"
-                        )
-
-                    if not bitacora:
-                        ui.label("Sin entradas en la bitácora del informe.").classes(
-                            "text-sm text-slate-500"
-                        )
-                    else:
-                        with ui.column().classes("w-full gap-2"):
-                            for entrada in bitacora:
-                                with ui.element("div").classes(
-                                    "w-full rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col gap-1"
-                                ):
-                                    with ui.row().classes(
-                                        "w-full items-center justify-between gap-2 flex-wrap"
+                                for entrada in bitacora:
+                                    with ui.element("div").classes(
+                                        "w-full rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col gap-1"
                                     ):
-                                        with ui.row().classes("items-center gap-2"):
-                                            ui.label(f"#{entrada.get('paso', '?')}").classes(
-                                                "text-xs font-bold font-mono text-white bg-teal-700 px-1.5 py-0.5 rounded"
-                                            )
-                                            ui.label(str(entrada.get("accion") or "")).classes(
-                                                "text-xs font-mono font-semibold text-slate-800"
-                                            )
-                                        ui.label(
-                                            _formatear_fecha_iso(entrada.get("timestamp"))
-                                        ).classes("text-[11px] font-mono text-slate-400")
-                                    ui.label(str(entrada.get("detalle") or "")).classes(
-                                        "text-xs text-slate-700"
-                                    )
+                                        with ui.row().classes(
+                                            "w-full items-center justify-between gap-2 flex-wrap"
+                                        ):
+                                            with ui.row().classes("items-center gap-2"):
+                                                ui.label(f"#{entrada.get('paso', '?')}").classes(
+                                                    "text-xs font-bold font-mono text-white bg-teal-700 px-1.5 py-0.5 rounded"
+                                                )
+                                                ui.label(str(entrada.get("accion") or "")).classes(
+                                                    "text-xs font-mono font-semibold text-slate-800"
+                                                )
+                                            ui.label(
+                                                _formatear_fecha_iso(entrada.get("timestamp"))
+                                            ).classes("text-[11px] font-mono text-slate-400")
+                                        ui.label(str(entrada.get("detalle") or "")).classes(
+                                            "text-xs text-slate-700"
+                                        )
 
                 with ui.row().classes(
                     "w-full items-center justify-between gap-2 flex-wrap pt-4 mt-2 "
@@ -1515,7 +1497,6 @@ def registrar_pagina_informe(
                     ui.label(
                         "Logic Detective: Diagnóstico y Farmacia · Simulación académica con SWI-Prolog"
                     )
-                    ui.label("HU-12 · Diagnóstico, tratamiento e informe final")
 
         async def cargar_datos(*, mostrar_loading: bool = False) -> None:
             if mostrar_loading:

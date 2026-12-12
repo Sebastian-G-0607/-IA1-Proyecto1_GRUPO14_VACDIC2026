@@ -11,12 +11,11 @@ from nicegui import app as nicegui_app
 from nicegui import ui
 
 NOMBRE_APLICACION = "Logic Detective: Diagnóstico y Farmacia"
-SUBTITULO_ACADEMICO = "Sistema Experto Simbólico · Inteligencia Artificial · SWI-Prolog"
+SUBTITULO_ACADEMICO = "Sistema Experto · Inteligencia Artificial · SWI-Prolog"
 DESCRIPCION_APLICACION = (
-    "Juego académico de investigación clínica y razonamiento farmacológico basado en "
-    "lógica simbólica. Investigá síntomas, signos, antecedentes y declaraciones, detectá "
-    "contradicciones, formulá un diagnóstico fundamentado y verificá tratamientos seguros "
-    "con inferencia en tiempo real sobre SWI-Prolog."
+    "Simulador académico de investigación clínica y farmacia con lógica simbólica. "
+    "Investiga casos, detecta contradicciones, emite un diagnóstico y revisa tratamientos "
+    "seguros inferidos en SWI-Prolog."
 )
 
 UI_MOUNT_PATH = "/ui"
@@ -55,7 +54,7 @@ ESTADOS_UI: dict[str, dict[str, str]] = {
     },
     "completado": {
         "etiqueta": "Completado",
-        "accion": "Ver resultado",
+        "accion": "Ver informe",
         "icono": "assignment_turned_in",
         "badge_classes": "bg-emerald-50 text-emerald-800 border border-emerald-200",
         "btn_color": "green-8",
@@ -269,8 +268,8 @@ class ApiConsultaClient:
                 )
         except httpx.RequestError as exc:
             raise ApiConexionError(
-                "No se pudo establecer conexión con la API de Logic Detective. "
-                "Verificá que el servidor esté disponible e intentá nuevamente."
+                "No se pudo conectar con la API de Logic Detective. "
+                "Verifica que el servidor esté disponible e intenta nuevamente."
             ) from exc
 
     @staticmethod
@@ -724,11 +723,8 @@ def _registrar_paginas(
             _navegar_o_avisar(
                 "admin",
                 url_admin(),
-                titulo_aviso="Módulo Administrativo (pendiente de HU-13)",
-                mensaje_pendiente=(
-                    "El acceso al Módulo Administrativo está preparado en "
-                    f"{url_admin()} y se habilitará en la implementación de la HU-13."
-                ),
+                titulo_aviso="Módulo Administrativo",
+                mensaje_pendiente="El Módulo Administrativo no está disponible en este momento.",
             )
 
         # --- Barra de navegación superior ---
@@ -786,14 +782,14 @@ def _registrar_paginas(
                     )
                     with ui.row().classes("items-center gap-3 pt-1 flex-wrap"):
                         ui.button(
-                            "Ir al Módulo de Consulta",
+                            "Ver casos",
                             icon="search",
                             on_click=_ir_a_modulo_consulta,
                         ).props("unelevated no-caps color=white text-color=teal-10").classes(
                             "font-bold rounded-xl px-5 py-2.5 shadow-sm"
                         )
                         ui.button(
-                            "Módulo Administrativo",
+                            "Administración",
                             icon="tune",
                             on_click=_ir_a_modulo_admin,
                         ).props("outline no-caps color=white").classes(
@@ -818,8 +814,7 @@ def _registrar_paginas(
                             "text-xl sm:text-2xl font-bold text-slate-900"
                         )
                         ui.label(
-                            "Seleccioná un caso para iniciar una investigación nueva, "
-                            "continuar tu sesión activa o revisar el resultado final."
+                            "Elige un caso para iniciar, continuar o consultar su informe."
                         ).classes("text-sm text-slate-600")
 
                     with ui.row().classes("items-center gap-2.5 flex-wrap"):
@@ -861,9 +856,8 @@ def _registrar_paginas(
                 "border-t border-slate-200 text-xs text-slate-500"
             ):
                 ui.label(
-                    "Logic Detective: Diagnóstico y Farmacia · Inferencia simbólica con SWI-Prolog"
+                    "Logic Detective: Diagnóstico y Farmacia · Simulación académica con SWI-Prolog"
                 )
-                ui.label("HU-10 · Vista de Inicio y selección de casos")
 
         def _renderizar_resumen() -> None:
             resumen_container.clear()
@@ -910,20 +904,14 @@ def _registrar_paginas(
                                 ui.label(aviso["mensaje"]).classes(
                                     "text-sm text-teal-900"
                                 )
-                                with ui.row().classes("items-center gap-2 flex-wrap pt-1"):
-                                    if aviso.get("consulta_id"):
+                                if aviso.get("consulta_id"):
+                                    with ui.row().classes("items-center gap-2 flex-wrap pt-1"):
                                         ui.label(
-                                            f"consulta_id: {aviso['consulta_id']}"
+                                            f"Sesión: {aviso['consulta_id']}"
                                         ).classes(
                                             "text-xs font-mono bg-white text-teal-900 "
                                             "border border-teal-200 px-2 py-0.5 rounded"
                                         )
-                                    ui.label(
-                                        f"Ruta preparada: {aviso['ruta']}"
-                                    ).classes(
-                                        "text-xs font-mono bg-white text-slate-700 "
-                                        "border border-slate-200 px-2 py-0.5 rounded"
-                                    )
 
                         def _cerrar_aviso() -> None:
                             estado_vista["aviso_navegacion"] = None
@@ -1008,12 +996,8 @@ def _registrar_paginas(
                     _navegar_o_avisar(
                         "consulta",
                         url_consulta(consulta_id),
-                        titulo_aviso=f"Consulta iniciada para «{item.titulo}»",
-                        mensaje_pendiente=(
-                            f"Se inició la investigación con sesión {consulta_id}. "
-                            f"La vista de investigación progresiva ({url_consulta(consulta_id)}) "
-                            "se implementará en la HU-11."
-                        ),
+                        titulo_aviso=f"Consulta iniciada: «{item.titulo}»",
+                        mensaje_pendiente=f"Consulta iniciada ({consulta_id}).",
                         consulta_id=consulta_id,
                     )
                 except ApiError as exc:
@@ -1052,7 +1036,7 @@ def _registrar_paginas(
                 _renderizar_catalogo()
                 _notificar(
                     f"La consulta anterior de «{item.titulo}» ya no existe en el servidor. "
-                    "Podés iniciar una nueva investigación.",
+                    "Puedes iniciar una nueva investigación.",
                     tipo="warning",
                 )
                 return
@@ -1069,12 +1053,8 @@ def _registrar_paginas(
                 _navegar_o_avisar(
                     "informe",
                     url_informe(consulta_id),
-                    titulo_aviso=f"Resultado disponible para «{item.titulo}»",
-                    mensaje_pendiente=(
-                        f"Reutilizando la consulta completada {consulta_id}. "
-                        f"La vista de diagnóstico e informe ({url_informe(consulta_id)}) "
-                        "se implementará en la HU-12."
-                    ),
+                    titulo_aviso=f"Informe disponible: «{item.titulo}»",
+                    mensaje_pendiente=f"Consulta completada ({consulta_id}).",
                     consulta_id=consulta_id,
                 )
             else:
@@ -1082,11 +1062,7 @@ def _registrar_paginas(
                     "consulta",
                     url_consulta(consulta_id),
                     titulo_aviso=f"Continuando «{item.titulo}»",
-                    mensaje_pendiente=(
-                        f"Se recuperó tu sesión activa {consulta_id}. "
-                        f"La vista de investigación progresiva ({url_consulta(consulta_id)}) "
-                        "se implementará en la HU-11."
-                    ),
+                    mensaje_pendiente=f"Sesión activa recuperada ({consulta_id}).",
                     consulta_id=consulta_id,
                 )
 
@@ -1142,11 +1118,10 @@ def _registrar_paginas(
                                 "text-lg font-bold text-slate-800"
                             )
                             ui.label(
-                                "El catálogo devuelto por el servidor está vacío. "
-                                "Cuando se registren casos en la base de conocimiento, aparecerán aquí automáticamente."
+                                "No hay casos registrados en la base de conocimiento."
                             ).classes("text-sm text-slate-600")
                             ui.button(
-                                "Volver a consultar",
+                                "Actualizar",
                                 icon="refresh",
                                 on_click=_click_recargar,
                             ).props("outline no-caps color=teal-8").classes(
