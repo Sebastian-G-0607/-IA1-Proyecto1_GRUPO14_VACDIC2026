@@ -134,7 +134,9 @@ def test_ciclo_sesion_individual_iniciar_continuar_completar_y_aislamiento() -> 
     assert item_a_fin.consulta_id == consulta_id_a
     assert item_a_fin.estado_codigo == "completado"
     assert item_a_fin.etiqueta_estado == "Completado"
-    assert item_a_fin.etiqueta_accion == "Ver resultado"
+    assert item_a_fin.etiqueta_accion == "Ver informe"
+    assert "24 años" in item_a_fin.motivo
+    assert "24 anos" not in item_a_fin.motivo
 
 
 def test_limpieza_referencia_obsoleta_cuando_servidor_devuelve_404() -> None:

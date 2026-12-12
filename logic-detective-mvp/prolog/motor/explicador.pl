@@ -19,7 +19,7 @@ regla_activada_diagnostico(CasoId, ReglaId, criterio_minimo, Detalle) :-
     diagnostico_mas_probable(CasoId, Enf, _, _),
     cumple_criterios_minimos(CasoId, Enf),
     format(atom(ReglaId), 'criterio_minimo(~w)', [Enf]),
-    format(atom(Detalle), 'Se cumplen todos los criterios minimos cardinales para ~w.', [Enf]).
+    format(atom(Detalle), 'Se cumplen todos los criterios mínimos cardinales para ~w.', [Enf]).
 
 regla_activada_diagnostico(CasoId, ReglaId, exclusion_diagnostica, Detalle) :-
     diagnostico_descartado(CasoId, EnfDesc, Motivo),
@@ -79,7 +79,7 @@ regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, criterio_minimo, 
     diagnostico_mas_probable_sesion(ConsultaId, CasoId, Enf, _, _),
     cumple_criterios_minimos_sesion(ConsultaId, CasoId, Enf),
     format(atom(ReglaId), 'criterio_minimo(~w)', [Enf]),
-    format(atom(Detalle), 'Se cumplen todos los criterios minimos cardinales para ~w.', [Enf]).
+    format(atom(Detalle), 'Se cumplen todos los criterios mínimos cardinales para ~w.', [Enf]).
 
 regla_activada_diagnostico_sesion(ConsultaId, CasoId, ReglaId, exclusion_diagnostica, Detalle) :-
     diagnostico_descartado_sesion(ConsultaId, CasoId, EnfDesc, Motivo),

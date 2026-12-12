@@ -12,7 +12,7 @@ medicamento(paracetamol,
             [dengue, influenza, covid_19, faringitis_bacteriana, resfriado_comun, sinusitis, bronquitis],
             [insuficiencia_hepatica_severa],
             [],
-            '500 mg cada 6-8 horas via oral (maximo 3 g/dia)').
+            '500 mg cada 6-8 horas vía oral (máximo 3 g/día)').
 
 % 2. Ibuprofeno (AINE)
 medicamento(ibuprofeno,
@@ -26,13 +26,13 @@ medicamento(ibuprofeno,
 
 % 3. Aspirina (AINE / antiagregante)
 medicamento(aspirina,
-            'Acido acetilsalicilico (Aspirina)',
+            'Ácido acetilsalicílico (Aspirina)',
             acido_acetilsalicilico,
             aine,
             [faringitis_bacteriana, resfriado_comun],
             [dengue, gastritis, gastritis_leve, ulcera_peptica, trastorno_coagulacion],
             [embarazo_prohibido, edad_min(18)],
-            '500 mg cada 8 horas via oral').
+            '500 mg cada 8 horas vía oral').
 
 % 4. Naproxeno (AINE)
 medicamento(naproxeno,
@@ -42,7 +42,7 @@ medicamento(naproxeno,
             [influenza, faringitis_bacteriana, sinusitis, bronquitis],
             [dengue, gastritis, gastritis_leve, hipertension_arterial],
             [embarazo_prohibido, edad_min(12)],
-            '250-500 mg cada 12 horas via oral').
+            '250-500 mg cada 12 horas vía oral').
 
 % 5. Oseltamivir (Antiviral)
 medicamento(oseltamivir,
@@ -52,7 +52,7 @@ medicamento(oseltamivir,
             [influenza],
             [insuficiencia_renal_severa],
             [edad_min(1)],
-            '75 mg cada 12 horas por 5 dias').
+            '75 mg cada 12 horas por 5 días').
 
 % 6. Amoxicilina (Penicilina / betalactamico)
 medicamento(amoxicilina,
@@ -62,17 +62,17 @@ medicamento(amoxicilina,
             [faringitis_bacteriana, sinusitis, bronquitis],
             [mononucleosis],
             [],
-            '500 mg cada 8 horas por 7-10 dias').
+            '500 mg cada 8 horas por 7-10 días').
 
 % 7. Amoxicilina + Acido Clavulanico
 medicamento(amoxicilina_clavulanato,
-            'Amoxicilina / Acido Clavulanico',
+            'Amoxicilina / Ácido Clavulánico',
             amoxicilina_clavulanico,
             penicilina,
             [sinusitis, bronquitis, faringitis_bacteriana],
             [hepatopatia_colestasica_previa],
             [],
-            '875/125 mg cada 12 horas por 7-10 dias').
+            '875/125 mg cada 12 horas por 7-10 días').
 
 % 8. Azitromicina (Macrolido - alternativa segura en alergia a penicilina)
 medicamento(azitromicina,
@@ -82,7 +82,7 @@ medicamento(azitromicina,
             [faringitis_bacteriana, sinusitis, bronquitis],
             [prolongacion_qt],
             [],
-            '500 mg una vez al dia por 3-5 dias').
+            '500 mg una vez al día por 3-5 días').
 
 % 9. Claritromicina (Macrolido)
 medicamento(claritromicina,
@@ -92,7 +92,7 @@ medicamento(claritromicina,
             [sinusitis, bronquitis, faringitis_bacteriana],
             [arritmia_ventricular],
             [embarazo_prohibido],
-            '500 mg cada 12 horas por 7 dias').
+            '500 mg cada 12 horas por 7 días').
 
 % 10. Doxiciclina (Tetraciclina)
 medicamento(doxiciclina,
@@ -102,17 +102,17 @@ medicamento(doxiciclina,
             [sinusitis, bronquitis],
             [insuficiencia_hepatica_severa],
             [embarazo_prohibido, edad_min(8)],
-            '100 mg cada 12 horas por 7 dias').
+            '100 mg cada 12 horas por 7 días').
 
 % 11. Sales de Rehidratacion Oral
 medicamento(sales_rehidratacion_oral,
-            'Sales de Rehidratacion Oral',
+            'Sales de Rehidratación Oral',
             electrolitos_orales,
             rehidratante,
             [gastroenteritis_viral, intoxicacion_alimentaria, amebiasis, dengue],
             [],
             [],
-            '200-400 mL despues de cada evacuacion liquida').
+            '200-400 mL después de cada evacuación líquida').
 
 % 12. Metronidazol (Nitroimidazol)
 medicamento(metronidazol,
@@ -122,7 +122,7 @@ medicamento(metronidazol,
             [amebiasis],
             [alcoholismo_activo, hepatopatia_severa],
             [embarazo_prohibido],
-            '500-750 mg cada 8 horas por 7-10 dias').
+            '500-750 mg cada 8 horas por 7-10 días').
 
 % 13. Tinidazol (Nitroimidazol)
 medicamento(tinidazol,
@@ -132,7 +132,7 @@ medicamento(tinidazol,
             [amebiasis],
             [discrasia_sanguinea],
             [embarazo_prohibido],
-            '2 g dosis unica diaria por 3 dias').
+            '2 g dosis única diaria por 3 días').
 
 % 14. Nitazoxanida (Tiazolida - alternativa a nitroimidazoles)
 medicamento(nitazoxanida,
@@ -142,7 +142,7 @@ medicamento(nitazoxanida,
             [amebiasis, gastroenteritis_viral],
             [hipersensibilidad_tiazolidas],
             [edad_min(1)],
-            '500 mg cada 12 horas por 3 dias con alimentos').
+            '500 mg cada 12 horas por 3 días con alimentos').
 
 % 15. Omeprazol (Inhibidor de bomba de protones)
 medicamento(omeprazol,
@@ -152,7 +152,7 @@ medicamento(omeprazol,
             [gastritis],
             [],
             [],
-            '20 mg una vez al dia antes del desayuno').
+            '20 mg una vez al día antes del desayuno').
 
 % 16. Famotidina (Antagonista H2 - alternativa sin interaccion IBP)
 medicamento(famotidina,
@@ -162,7 +162,7 @@ medicamento(famotidina,
             [gastritis],
             [],
             [],
-            '20 mg cada 12 horas via oral').
+            '20 mg cada 12 horas vía oral').
 
 % 17. Loratadina (Antihistaminico)
 medicamento(loratadina,
@@ -172,7 +172,7 @@ medicamento(loratadina,
             [rinitis_alergica, resfriado_comun],
             [],
             [edad_min(2)],
-            '10 mg una vez al dia via oral').
+            '10 mg una vez al día vía oral').
 
 % 18. Pseudoefedrina (Descongestivo simpaticomimetico)
 medicamento(pseudoefedrina,
@@ -182,11 +182,11 @@ medicamento(pseudoefedrina,
             [resfriado_comun, rinitis_alergica, sinusitis],
             [hipertension_arterial, cardiopatia_isquemica, hipertiroidismo],
             [embarazo_prohibido, edad_min(12)],
-            '60 mg cada 6 horas via oral').
+            '60 mg cada 6 horas vía oral').
 
 % 19. Solucion Salina Nasal (Soporte sintomatico seguro)
 medicamento(solucion_salina_nasal,
-            'Solucion Salina Nasal 0.9%',
+            'Solución Salina Nasal 0.9%',
             cloruro_sodio_nasal,
             lavado_nasal,
             [resfriado_comun, rinitis_alergica, sinusitis],
@@ -198,14 +198,14 @@ medicamento(solucion_salina_nasal,
 interaccion_farmaco(aine, warfarina, grave,
                     'Los AINEs potencian el riesgo de hemorragia grave en pacientes anticoagulados con warfarina.').
 interaccion_farmaco(aine, losartan, moderada,
-                    'Los AINEs reducen el efecto antihipertensivo de losartan y aumentan riesgo renal.').
+                    'Los AINEs reducen el efecto antihipertensivo de losartán y aumentan riesgo renal.').
 interaccion_farmaco(metronidazol, warfarina, grave,
-                    'Metronidazol inhibe el metabolismo de warfarina aumentando riesgo hemorragico.').
+                    'Metronidazol inhibe el metabolismo de warfarina aumentando riesgo hemorrágico.').
 interaccion_farmaco(claritromicina, warfarina, grave,
                     'Claritromicina potencia el efecto anticoagulante de warfarina.').
 interaccion_farmaco(pseudoefedrina, losartan, moderada,
-                    'Pseudoefedrina antagoniza el control antihipertensivo de losartan.').
+                    'Pseudoefedrina antagoniza el control antihipertensivo de losartán.').
 interaccion_farmaco(omeprazol, clopidogrel, grave,
-                    'Omeprazol reduce la activacion de clopidogrel.').
+                    'Omeprazol reduce la activación de clopidogrel.').
 interaccion_farmaco(aspirina, warfarina, grave,
-                    'Combinacion de antiagregante y anticoagulante eleva severamente el riesgo de sangrado.').
+                    'Combinación de antiagregante y anticoagulante eleva severamente el riesgo de sangrado.').

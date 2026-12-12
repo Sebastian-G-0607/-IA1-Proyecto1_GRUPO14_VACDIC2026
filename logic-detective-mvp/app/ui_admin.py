@@ -449,9 +449,8 @@ def registrar_pagina_admin(
             ):
                 ui.icon("memory", size="20px").classes("text-amber-800 mt-0.5")
                 ui.label(
-                    "Base de conocimiento activa en memoria: los cambios guardados se reflejan "
-                    "inmediatamente en SWI-Prolog durante la ejecución actual y se pierden al reiniciar "
-                    "el servidor o recargar Prolog desde disco."
+                    "Base activa en memoria: los cambios se reflejan en SWI-Prolog durante "
+                    "esta ejecución y se pierden al reiniciar el servidor o recargar Prolog."
                 ).classes("text-xs sm:text-sm text-amber-950 leading-relaxed")
 
             # Navegación entre las 3 secciones claras
@@ -467,7 +466,6 @@ def registrar_pagina_admin(
                 ui.label(
                     "Logic Detective: Diagnóstico y Farmacia · Gestión de conocimiento en SWI-Prolog"
                 )
-                ui.label("HU-13 · Módulo Administrativo")
 
         # =====================================================================
         # CARGA DE DATOS DESDE LA API REAL
@@ -627,7 +625,7 @@ def registrar_pagina_admin(
                         on_click=lambda: None if enviando["activo"] else dialogo_form.close(),
                     ).props("outline no-caps color=blue-grey-8").classes("font-semibold rounded-lg px-4")
                     btn_save = ui.button(
-                        "Guardar cambios" if es_edicion else "Crear caso",
+                        "Guardar",
                         icon="save",
                     ).props("unelevated no-caps color=teal-8").classes("font-bold rounded-lg px-4")
 
@@ -803,7 +801,7 @@ def registrar_pagina_admin(
                         on_click=lambda: None if enviando["activo"] else dialogo_form.close(),
                     ).props("outline no-caps color=blue-grey-8").classes("font-semibold rounded-lg px-4")
                     btn_save = ui.button(
-                        "Guardar paciente", icon="save"
+                        "Guardar", icon="save"
                     ).props("unelevated no-caps color=teal-8").classes("font-bold rounded-lg px-4")
 
                     async def _guardar_pac_click() -> None:
@@ -927,7 +925,7 @@ def registrar_pagina_admin(
                         on_click=lambda: None if enviando["activo"] else dialogo_form.close(),
                     ).props("outline no-caps color=blue-grey-8").classes("font-semibold rounded-lg px-4")
                     btn_save = ui.button(
-                        "Guardar evidencia", icon="save"
+                        "Guardar", icon="save"
                     ).props("unelevated no-caps color=teal-8").classes("font-bold rounded-lg px-4")
 
                     async def _guardar_ev_click() -> None:
@@ -1040,12 +1038,6 @@ def registrar_pagina_admin(
                         on_click=lambda: None if enviando["activo"] else dialogo_form.close(),
                     ).props("flat round dense size=sm color=blue-grey-7")
 
-                if es_edicion:
-                    ui.label(
-                        "La actualización usa la operación upsert nativa de Prolog "
-                        "(POST /api/admin/casos/{caso_id}/declaraciones con el mismo declaracion_id)."
-                    ).classes("text-xs text-slate-500 mb-3")
-
                 error_box = ui.column().classes("w-full mb-3")
 
                 with ui.column().classes("w-full gap-3"):
@@ -1086,7 +1078,7 @@ def registrar_pagina_admin(
                         on_click=lambda: None if enviando["activo"] else dialogo_form.close(),
                     ).props("outline no-caps color=blue-grey-8").classes("font-semibold rounded-lg px-4")
                     btn_save = ui.button(
-                        "Guardar declaración", icon="save"
+                        "Guardar", icon="save"
                     ).props("unelevated no-caps color=teal-8").classes("font-bold rounded-lg px-4")
 
                     async def _guardar_decl_click() -> None:
@@ -1264,7 +1256,7 @@ def registrar_pagina_admin(
                         on_click=lambda: None if enviando["activo"] else dialogo_form.close(),
                     ).props("outline no-caps color=blue-grey-8").classes("font-semibold rounded-lg px-4")
                     btn_save = ui.button(
-                        "Guardar medicamento", icon="save"
+                        "Guardar", icon="save"
                     ).props("unelevated no-caps color=teal-8").classes("font-bold rounded-lg px-4")
 
                     async def _guardar_med_click() -> None:
@@ -1524,7 +1516,7 @@ def registrar_pagina_admin(
                                 "w-full bg-white border border-dashed border-slate-300 rounded-2xl p-8 shadow-none text-center"
                             ):
                                 ui.label(
-                                    "Seleccioná un caso clínico del listado o creá uno nuevo para editar sus datos."
+                                    "Selecciona un caso del listado o crea uno nuevo."
                                 ).classes("text-sm text-slate-600")
                             return
 
@@ -1839,7 +1831,7 @@ def registrar_pagina_admin(
                                     f"Catálogo de medicamentos ({len(estado['medicamentos'])})"
                                 ).classes("text-lg font-bold text-slate-900")
                                 ui.label(
-                                    "Creá y editá fichas farmacológicas sincronizadas en tiempo real con Prolog."
+                                    "Fichas farmacológicas sincronizadas con Prolog."
                                 ).classes("text-xs text-slate-500")
 
                         with ui.row().classes("items-center gap-2 flex-wrap"):
@@ -1976,12 +1968,11 @@ def registrar_pagina_admin(
                         with ui.row().classes("items-center gap-2"):
                             ui.icon("code", size="24px").classes("text-teal-700")
                             with ui.column().classes("gap-0"):
-                                ui.label("Visor de Base de Conocimiento (SWI-Prolog)").classes(
+                                ui.label("Base de Conocimiento (SWI-Prolog)").classes(
                                     "text-lg font-bold text-slate-900"
                                 )
                                 ui.label(
-                                    f"Total de hechos activos: {resumen.get('total_hechos', 0)} · "
-                                    "«Actualizar» consulta la base activa en memoria (no restaura desde disco)."
+                                    f"Hechos activos: {resumen.get('total_hechos', 0)}"
                                 ).classes("text-xs text-slate-500")
 
                         with ui.row().classes("items-center gap-2 flex-wrap"):

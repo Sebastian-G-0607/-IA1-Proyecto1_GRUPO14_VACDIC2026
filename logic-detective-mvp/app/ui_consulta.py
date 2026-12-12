@@ -358,10 +358,7 @@ def registrar_pagina_consulta(
                 with root_notificaciones:
                     ui.navigate.to(ruta_interna_nicegui(destino))
                 return
-            estado["aviso_pendiente"] = (
-                f"El diagnóstico final, la recomendación farmacológica y el informe "
-                f"({destino}) se implementarán en la HU-12."
-            )
+            estado["aviso_pendiente"] = "El informe final no está disponible en este momento."
             _renderizar_aviso_pendiente()
             _notificar(estado["aviso_pendiente"], tipo="info", timeout=5000)
 
@@ -520,7 +517,7 @@ def registrar_pagina_consulta(
                             _ir_a_informe()
 
                         ui.button(
-                            "Abrir informe final",
+                            "Ver informe",
                             icon="assignment_turned_in",
                             on_click=_abrir_y_cerrar,
                         ).props("unelevated no-caps color=teal-8").classes(
@@ -530,8 +527,8 @@ def registrar_pagina_consulta(
 
                 if paso_actual == "incierto":
                     ui.label(
-                        "No se reenvió el diagnóstico automáticamente para evitar duplicados. "
-                        "Verificá primero si el servidor registró el informe."
+                        "No se reenvió el diagnóstico para evitar duplicados. "
+                        "Verifica primero si el servidor registró el informe."
                     ).classes("text-sm text-slate-700 mb-4")
                     with ui.row().classes("w-full justify-end gap-2 flex-wrap"):
                         ui.button(
@@ -540,7 +537,7 @@ def registrar_pagina_consulta(
                             "font-semibold rounded-lg"
                         )
                         btn_v = ui.button(
-                            "Verificar estado en el servidor",
+                            "Verificar estado",
                             icon="refresh",
                         ).props("unelevated no-caps color=amber-9").classes(
                             "font-bold rounded-lg px-4"
@@ -554,7 +551,7 @@ def registrar_pagina_consulta(
 
                 if paso_actual == "seleccion":
                     ui.label(
-                        "Seleccioná una enfermedad candidata del caso y agregá observaciones opcionales."
+                        "Selecciona una enfermedad candidata y agrega observaciones opcionales."
                     ).classes("text-sm text-slate-600 mb-3")
 
                     if not candidatas:
@@ -592,7 +589,7 @@ def registrar_pagina_consulta(
                     def _ir_a_confirmacion() -> None:
                         if not diag_state.get("diagnostico"):
                             diag_state["error"] = (
-                                "Seleccioná una enfermedad candidata antes de continuar."
+                                "Selecciona una enfermedad candidata antes de continuar."
                             )
                             _renderizar_dialogo_diagnostico()
                             return
@@ -607,7 +604,7 @@ def registrar_pagina_consulta(
                             "font-semibold rounded-lg px-4"
                         )
                         ui.button(
-                            "Continuar a confirmación",
+                            "Continuar",
                             icon="arrow_forward",
                             on_click=_ir_a_confirmacion,
                         ).props("unelevated no-caps color=teal-8").classes(
@@ -621,7 +618,7 @@ def registrar_pagina_consulta(
                 obs_limpia = str(diag_state.get("observaciones") or "").strip()
 
                 ui.label(
-                    "Confirmá el diagnóstico que vas a enviar al motor Prolog:"
+                    "Confirma el diagnóstico que se enviará al motor Prolog:"
                 ).classes("text-sm text-slate-700 mb-3")
 
                 with ui.column().classes(
@@ -643,8 +640,8 @@ def registrar_pagina_consulta(
                     ).classes("text-xs text-slate-700")
 
                 ui.label(
-                    "Al confirmar, se cerrará la consulta y se generará el informe final académico. "
-                    "Si pulsás Cancelar, la investigación quedará intacta."
+                    "Al confirmar se cerrará la consulta y se generará el informe final. "
+                    "Cancelar mantiene intacta la investigación."
                 ).classes("text-xs text-slate-500 mb-4")
 
                 def _volver_a_seleccion() -> None:
@@ -656,7 +653,7 @@ def registrar_pagina_consulta(
 
                 with ui.row().classes("w-full justify-end gap-2 flex-wrap"):
                     ui.button(
-                        "Volver a editar", on_click=_volver_a_seleccion
+                        "Editar", on_click=_volver_a_seleccion
                     ).props("flat no-caps color=blue-grey-8").classes(
                         "font-semibold rounded-lg"
                     )
@@ -666,7 +663,7 @@ def registrar_pagina_consulta(
                         "font-semibold rounded-lg px-3"
                     )
                     btn_conf = ui.button(
-                        "Confirmar y enviar diagnóstico",
+                        "Confirmar",
                         icon="check_circle",
                     ).props("unelevated no-caps color=green-8").classes(
                         "font-bold rounded-lg px-4"
@@ -749,7 +746,7 @@ def registrar_pagina_consulta(
                         await recargar_solo_lectura(es_inicial=False)
 
                     btn_refrescar = ui.button(
-                        "Actualizar lectura",
+                        "Actualizar",
                         icon="refresh",
                         on_click=_click_refrescar_lectura,
                     ).props("flat dense no-caps color=teal-8").classes(
@@ -899,7 +896,7 @@ def registrar_pagina_consulta(
                         with ui.column().classes("items-end gap-2"):
                             if estado_cod == "completado":
                                 ui.button(
-                                    "Ver informe final",
+                                    "Ver informe",
                                     icon="assignment_turned_in",
                                     on_click=_ir_a_informe,
                                 ).props("unelevated no-caps color=white text-color=teal-10").classes(
@@ -921,16 +918,16 @@ def registrar_pagina_consulta(
                             "bg-emerald-500/20 border border-emerald-200/40 px-4 py-2.5"
                         ):
                             ui.label(
-                                f"Esta consulta ya está completada"
+                                "Consulta completada"
                                 + (
-                                    f" (diagnóstico enviado: {_nombre_enfermedad(str(diag_guardado))})."
+                                    f" (diagnóstico: {_nombre_enfermedad(str(diag_guardado))})."
                                     if diag_guardado
                                     else "."
                                 )
-                                + " Podés abrir el informe final guardado."
+                                + " Puedes abrir el informe guardado."
                             ).classes("text-xs sm:text-sm text-emerald-50 font-medium")
                             ui.button(
-                                "Abrir informe guardado",
+                                "Ver informe",
                                 icon="open_in_new",
                                 on_click=_ir_a_informe,
                             ).props("outline dense no-caps color=white").classes(
@@ -1212,13 +1209,9 @@ def registrar_pagina_consulta(
                             ui.icon("record_voice_over", size="22px").classes(
                                 "text-teal-700"
                             )
-                            with ui.column().classes("gap-0"):
-                                ui.label("Interrogatorio").classes(
-                                    "text-base font-bold text-slate-900"
-                                )
-                                ui.label(
-                                    "Entrevistá por separado al paciente y al familiar para detectar inconsistencias."
-                                ).classes("text-xs text-slate-500")
+                            ui.label("Interrogatorio").classes(
+                                "text-base font-bold text-slate-900"
+                            )
 
                         with ui.row().classes("items-center gap-2 flex-wrap"):
                             btn_pac = ui.button(
@@ -1329,15 +1322,15 @@ def registrar_pagina_consulta(
                             "w-full rounded-xl bg-slate-50 border border-dashed border-slate-300 p-3.5 text-sm text-slate-600"
                         ):
                             ui.label(
-                                "Declaraciones ya registradas en la sesión del servidor: "
-                                + (", ".join(decl_ids_backend) if decl_ids_backend else "sin detalle expuesto en lectura inicial.")
+                                "Declaraciones registradas en la sesión: "
+                                + (", ".join(decl_ids_backend) if decl_ids_backend else "sin detalle en lectura inicial.")
                             )
                             ui.label(
-                                "Para evitar repetir acciones automáticamente en bitácora, pulsá el botón correspondiente solo si deseás volver a consultarlas."
+                                "Usa el botón correspondiente solo si deseas volver a consultarlas."
                             ).classes("text-xs text-slate-500 mt-1")
                     else:
                         ui.label(
-                            "Aún no se ha realizado el interrogatorio. Las declaraciones permanecen ocultas hasta que entrevistés al paciente o al familiar."
+                            "Sin declaraciones reveladas."
                         ).classes(
                             "text-sm text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 w-full"
                         )
@@ -1369,13 +1362,9 @@ def registrar_pagina_consulta(
                             ui.icon("monitor_heart", size="22px").classes(
                                 "text-teal-700"
                             )
-                            with ui.column().classes("gap-0"):
-                                ui.label("Examen físico y Antecedentes").classes(
-                                    "text-base font-bold text-slate-900"
-                                )
-                                ui.label(
-                                    "Revelá síntomas reportados, signos clínicos y antecedentes relevantes."
-                                ).classes("text-xs text-slate-500")
+                            ui.label("Examen físico y Antecedentes").classes(
+                                "text-base font-bold text-slate-900"
+                            )
 
                         with ui.row().classes("items-center gap-2 flex-wrap"):
                             btn_sint = ui.button(
@@ -1485,11 +1474,11 @@ def registrar_pagina_consulta(
                                         + ", ".join(ant_ids_backend)
                                     ).classes("mt-1")
                                 ui.label(
-                                    "Pulsá un botón solo si necesitás volver a consultar el detalle."
+                                    "Pulsa un botón solo si necesitas consultar nuevamente el detalle."
                                 ).classes("text-xs text-slate-500 mt-1")
                         else:
                             ui.label(
-                                "Los síntomas, signos clínicos y antecedentes permanecen ocultos hasta que ejecutés cada acción de examen."
+                                "Sin hallazgos revelados."
                             ).classes(
                                 "text-sm text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 w-full"
                             )
@@ -1601,7 +1590,7 @@ def registrar_pagina_consulta(
                                     "text-base font-bold text-slate-900"
                                 )
                                 ui.label(
-                                    "Los resultados permanecen ocultos hasta que solicités cada prueba de forma individual."
+                                    "Resultados ocultos hasta solicitar cada prueba."
                                 ).classes("text-xs text-slate-500")
                         ui.label(
                             f"{solicitadas_count} / {len(pruebas)} solicitadas"
@@ -1675,7 +1664,7 @@ def registrar_pagina_consulta(
                                         )
                                     else:
                                         btn_pedir = ui.button(
-                                            "Solicitar prueba",
+                                            "Solicitar",
                                             icon="biotech",
                                         ).props(
                                             "unelevated dense no-caps color=amber-9"
@@ -1730,7 +1719,7 @@ def registrar_pagina_consulta(
                                     "text-base font-bold text-slate-900"
                                 )
                             btn_lt = ui.button(
-                                "Consultar línea temporal", icon="schedule"
+                                "Consultar", icon="schedule"
                             ).props("outline dense no-caps color=teal-8").classes(
                                 "font-semibold rounded-lg px-3"
                             )
@@ -1763,13 +1752,13 @@ def registrar_pagina_consulta(
 
                         if linea is None:
                             ui.label(
-                                "Todavía no se ha consultado la línea temporal de los hallazgos descubiertos."
+                                "Aún no consultada."
                             ).classes(
                                 "text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3.5"
                             )
                         elif not linea:
                             ui.label(
-                                "Aún no hay eventos en la línea temporal porque no se han descubierto evidencias clínicas."
+                                "Sin evidencias descubiertas todavía."
                             ).classes(
                                 "text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5"
                             )
@@ -1806,7 +1795,7 @@ def registrar_pagina_consulta(
                                     "text-base font-bold text-slate-900"
                                 )
                             btn_cont = ui.button(
-                                "Detectar contradicciones", icon="rule"
+                                "Detectar", icon="rule"
                             ).props("outline dense no-caps color=amber-9").classes(
                                 "font-semibold rounded-lg px-3"
                             )
@@ -1833,7 +1822,7 @@ def registrar_pagina_consulta(
 
                         if contrad is None:
                             ui.label(
-                                "Ejecutá la verificación lógica en Prolog para buscar inconsistencias entre declaraciones y evidencias descubiertas."
+                                "Sin verificar."
                             ).classes(
                                 "text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3.5"
                             )
@@ -1843,7 +1832,7 @@ def registrar_pagina_consulta(
                             total_c = int(contrad.get("total", len(entre_decl) + len(con_ev)))
                             if total_c == 0:
                                 ui.label(
-                                    "Todavía no hay contradicciones detectadas con lo descubierto hasta ahora."
+                                    "Todavía no hay contradicciones detectadas."
                                 ).classes(
                                     "text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5"
                                 )
@@ -1939,7 +1928,7 @@ def registrar_pagina_consulta(
 
                         if not pistas:
                             ui.label(
-                                "Todavía no solicitaste pistas. Pulsá «Pedir pista» solo cuando necesités orientación adicional."
+                                "Sin pistas solicitadas."
                             ).classes(
                                 "text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3.5"
                             )
@@ -1971,7 +1960,7 @@ def registrar_pagina_consulta(
                                     "text-base font-bold text-slate-900"
                                 )
                             btn_an = ui.button(
-                                "Analizar criterios", icon="analytics"
+                                "Analizar", icon="analytics"
                             ).props("outline dense no-caps color=teal-8").classes(
                                 "font-semibold rounded-lg px-3"
                             )
@@ -1998,10 +1987,9 @@ def registrar_pagina_consulta(
 
                         if not isinstance(analisis, dict):
                             texto_analisis = (
-                                "Esta consulta ya fue completada; podés revisar el informe final guardado o consultar el análisis lógico de la sesión."
+                                "Consulta completada. Puedes revisar el informe final o ejecutar el análisis de la sesión."
                                 if normalizar_estado_sesion(estado["sesion"].get("estado")) == "completado"
-                                else "Consultá los criterios y puntajes inferidos por Prolog según los hallazgos descubiertos en esta sesión. "
-                                "Cuando estés listo, usá el botón «Diagnóstico final» para enviar tu decisión y generar el informe."
+                                else "Consulta los criterios y puntajes inferidos según la evidencia descubierta."
                             )
                             ui.label(texto_analisis).classes(
                                 "text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3.5"
@@ -2016,7 +2004,7 @@ def registrar_pagina_consulta(
                             ui.label(
                                 "Evidencia suficiente para orientar hipótesis"
                                 if ev_suf
-                                else "Evidencia aún insuficiente — continuá investigando"
+                                else "Evidencia aún insuficiente; continúa investigando"
                             ).classes(
                                 "text-xs font-semibold px-3 py-1.5 rounded-lg "
                                 + (
@@ -2087,13 +2075,9 @@ def registrar_pagina_consulta(
                     ):
                         with ui.row().classes("items-center gap-2"):
                             ui.icon("receipt_long", size="22px").classes("text-teal-700")
-                            with ui.column().classes("gap-0"):
-                                ui.label("Bitácora de investigación").classes(
-                                    "text-base font-bold text-slate-900"
-                                )
-                                ui.label("Registro cronológico desde el backend").classes(
-                                    "text-xs text-slate-500"
-                                )
+                            ui.label("Bitácora de investigación").classes(
+                                "text-base font-bold text-slate-900"
+                            )
                         ui.label(
                             f"{len(entradas)} {'paso' if len(entradas) == 1 else 'pasos'}"
                         ).classes(
@@ -2187,11 +2171,11 @@ def registrar_pagina_consulta(
                                 "text-xl font-bold text-slate-900"
                             )
                             ui.label(
-                                f"La consulta «{consulta_id}» ya no existe en el servidor o fue reiniciada. "
-                                "Volvé al listado de casos para iniciar una nueva investigación."
+                                f"La consulta «{consulta_id}» ya no existe en el servidor. "
+                                "Vuelve al inicio para elegir un caso."
                             ).classes("text-sm text-slate-600")
                             ui.button(
-                                "Volver al listado de casos",
+                                "Volver al inicio",
                                 icon="home",
                                 on_click=_volver_al_inicio,
                             ).props("unelevated no-caps color=teal-8").classes(
@@ -2257,9 +2241,8 @@ def registrar_pagina_consulta(
                     "border-t border-slate-200 text-xs text-slate-500"
                 ):
                     ui.label(
-                        "Logic Detective: Diagnóstico y Farmacia · Inferencia simbólica con SWI-Prolog"
+                        "Logic Detective: Diagnóstico y Farmacia · Simulación académica con SWI-Prolog"
                     )
-                    ui.label("HU-11 · Módulo de Consulta e investigación progresiva")
 
             _renderizar_error_lectura()
             _renderizar_aviso_pendiente()

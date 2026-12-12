@@ -38,7 +38,7 @@ medicamento_descartado(_, Diagnostico, MedId, contraindicacion_diagnostico, Moti
     medicamento(MedId, Nombre, _, _, _, Contraindicaciones, _, _),
     miembro_rec(Diagnostico, Contraindicaciones),
     !,
-    format(atom(Motivo), '~w esta contraindicado en ~w.', [Nombre, Diagnostico]).
+    format(atom(Motivo), '~w está contraindicado en ~w.', [Nombre, Diagnostico]).
 
 medicamento_descartado(CasoId, Diagnostico, MedId, riesgo_dengue_no_descartado, Motivo) :-
     Diagnostico \= dengue,
@@ -55,14 +55,14 @@ medicamento_descartado(CasoId, _, MedId, contraindicacion_cronica, Motivo) :-
     Cronica \= ninguna,
     miembro_rec(Cronica, Contraindicaciones),
     !,
-    format(atom(Motivo), '~w esta contraindicado por antecedente cronico (~w).', [Nombre, Cronica]).
+    format(atom(Motivo), '~w está contraindicado por antecedente crónico (~w).', [Nombre, Cronica]).
 
 medicamento_descartado(CasoId, _, MedId, embarazo, Motivo) :-
     paciente(CasoId, _, _, _, si, _, _, _),
     medicamento(MedId, Nombre, _, _, _, _, Restricciones, _),
     miembro_rec(embarazo_prohibido, Restricciones),
     !,
-    format(atom(Motivo), '~w esta contraindicado durante el embarazo.', [Nombre]).
+    format(atom(Motivo), '~w está contraindicado durante el embarazo.', [Nombre]).
 
 medicamento_descartado(CasoId, _, MedId, edad, Motivo) :-
     paciente(CasoId, _, Edad, _, _, _, _, _),
@@ -70,7 +70,7 @@ medicamento_descartado(CasoId, _, MedId, edad, Motivo) :-
     miembro_rec(edad_min(MinEdad), Restricciones),
     Edad < MinEdad,
     !,
-    format(atom(Motivo), '~w requiere edad minima de ~w anos (paciente tiene ~w).', [Nombre, MinEdad, Edad]).
+    format(atom(Motivo), '~w requiere edad mínima de ~w años (paciente tiene ~w).', [Nombre, MinEdad, Edad]).
 
 medicamento_descartado(CasoId, _, MedId, interaccion_medicamento, Motivo) :-
     paciente(CasoId, _, _, _, _, _, _, MedsActuales),
@@ -107,11 +107,11 @@ requiere_referencia_medica_caso(CasoId, _, si, Motivo) :-
     (Val = presente ; Val = positivo),
     !.
 requiere_referencia_medica_caso(CasoId, Diagnostico, si,
-                               'No existen medicamentos seguros disponibles para este perfil clinico; referir a medico especialista.') :-
+                               'No existen medicamentos seguros disponibles para este perfil clínico; referir a médico especialista.') :-
     medicamentos_indicados(Diagnostico, Indicados),
     filtrar_meds_seguros_rec(CasoId, Diagnostico, Indicados, []),
     !.
-requiere_referencia_medica_caso(_, _, no, 'Tratamiento seguro disponible bajo seguimiento clinico.').
+requiere_referencia_medica_caso(_, _, no, 'Tratamiento seguro disponible bajo seguimiento clínico.').
 
 tratamiento_recomendado(CasoId, Diagnostico, MedsSeguros, MedsDescartados, Referencia) :-
     medicamentos_indicados(Diagnostico, Indicados),
@@ -155,7 +155,7 @@ medicamento_descartado_sesion(ConsultaId, CasoId, Diagnostico, MedId, riesgo_den
     diagnostico_no_descartable_sesion(ConsultaId, CasoId, dengue),
     \+ medicamento_descartado(CasoId, Diagnostico, MedId, alergia, _),
     !,
-    format(atom(Motivo), '~w (AINE) descartado porque dengue aun no ha sido descartado en la investigacion.', [Nombre]).
+    format(atom(Motivo), '~w (AINE) descartado porque dengue aún no ha sido descartado en la investigación.', [Nombre]).
 medicamento_descartado_sesion(_, CasoId, Diagnostico, MedId, Tipo, Motivo) :-
     medicamento_descartado(CasoId, Diagnostico, MedId, Tipo, Motivo).
 
@@ -175,8 +175,8 @@ requiere_referencia_medica_sesion(ConsultaId, CasoId, _, si, Motivo) :-
     sintoma_alarma_presente_sesion(ConsultaId, CasoId, _, Motivo),
     !.
 requiere_referencia_medica_sesion(ConsultaId, CasoId, Diagnostico, si,
-                                  'No existen medicamentos seguros disponibles para este perfil clinico; referir a medico especialista.') :-
+                                  'No existen medicamentos seguros disponibles para este perfil clínico; referir a médico especialista.') :-
     medicamentos_indicados(Diagnostico, Indicados),
     \+ (miembro_rec(MedId, Indicados), medicamento_seguro_sesion(ConsultaId, CasoId, Diagnostico, MedId, _)),
     !.
-requiere_referencia_medica_sesion(_, _, _, no, 'Tratamiento seguro disponible bajo seguimiento clinico.').
+requiere_referencia_medica_sesion(_, _, _, no, 'Tratamiento seguro disponible bajo seguimiento clínico.').
